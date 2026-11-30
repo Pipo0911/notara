@@ -121,7 +121,8 @@ function webFlush(){if(WEB&&tv.loaded){clearTimeout(webT);try{localStorage.setIt
 const SECURE=location.protocol==='https:'||location.hostname==='localhost';
 function webSW(){if(!('serviceWorker' in navigator)||!SECURE)return;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{wu.reg=reg;
-    const ready=()=>{webUpdate=true;wu.state='ready';fetchLatest();renderBanner();refreshWebUpd()};
+    /* Liegt ein Update bereit, während die App gesperrt ist, wird es sofort übernommen (es wird ja nichts bearbeitet) */
+    const ready=()=>{webUpdate=true;wu.state='ready';fetchLatest();renderBanner();refreshWebUpd();if(typeof isLocked==='function'&&isLocked())setTimeout(webApplyUpdate,300)};
     const watch=w=>w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)ready()});
     if(reg.waiting&&navigator.serviceWorker.controller)ready();
     watch(reg.installing);reg.addEventListener('updatefound',()=>{wu.state='downloading';refreshWebUpd();watch(reg.installing)});

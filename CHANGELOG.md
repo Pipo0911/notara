@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.5.3
+- iPhone/iPad: Liegt ein Update bereit, während Notara gesperrt ist, wird es sofort übernommen. Neue Versionen sind so schon auf der Sperrmaske aktiv, ohne zuerst entsperren und „Jetzt aktualisieren“ tippen zu müssen.
+
 ## 2.5.2
 - **Eigenes Ziffernfeld für die PIN:** Die Sperrmaske zeigt grosse Tasten 0–9, ⌫ und OK wie auf dem iPhone-Sperrbildschirm. Die Tastatur des Geräts geht nicht mehr auf.
 - Die eingegebenen Ziffern erscheinen als Punkte. Sobald die PIN stimmt, ist Notara entsperrt.
