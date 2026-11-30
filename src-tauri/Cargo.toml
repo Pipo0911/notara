@@ -1,6 +1,6 @@
 [package]
 name = "kanban-notizen"
-version = "2.5.1"
+version = "2.5.2"
 description = "Notara – Notizen, Termine und Zeiterfassung als Desktop-App"
 authors = ["Philipp Seewer"]
 license-file = "../LICENSE"

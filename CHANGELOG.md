@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.5.2
+- **Eigenes Ziffernfeld für die PIN:** Die Sperrmaske zeigt grosse Tasten 0–9, ⌫ und OK wie auf dem iPhone-Sperrbildschirm. Die Tastatur des Geräts geht nicht mehr auf.
+- Die eingegebenen Ziffern erscheinen als Punkte. Sobald die PIN stimmt, ist Notara entsperrt.
+- Am PC funktionieren weiterhin die Zifferntasten, Rücktaste und Enter.
+- Bei einem Passwort statt einer PIN bleibt die normale Tastatur, weil Buchstaben nötig sind.
+
 ## 2.5.1
 - **App-Sperre ohne Enter:** Sobald die richtige PIN oder das richtige Passwort eingetippt ist, entsperrt Notara sofort. Enter ist nicht mehr nötig.
 - Beim Tippen wird noch kein Fehlversuch gezählt. Das passiert erst, wenn du eine falsche Eingabe mit Enter bestätigst.

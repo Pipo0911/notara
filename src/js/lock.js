@@ -29,13 +29,20 @@ function showLock(){const c=lockCfg();if(!c){unlock();return}let d=$('#lockDlg')
     d.addEventListener('cancel',e=>e.preventDefault());d.addEventListener('close',()=>{if(locked&&!d.dataset.ok)setTimeout(()=>{if(locked)d.showModal()},0)})}
   const pin=c.kind==='pin';
   d.innerHTML=`<div class="lock-box"><div class="lock-logo">${LOCK_IC}</div><h2>Notara ist gesperrt</h2>
-    <form id="lockF" autocomplete="off"><input id="lockIn" type="password" ${pin?'inputmode="numeric" pattern="[0-9]*" maxlength="12"':'maxlength="200"'} autocomplete="current-password" placeholder="${pin?'PIN':'Passwort'}" aria-label="${pin?'PIN':'Passwort'}">
-    <button class="btn primary" id="lockGo">Entsperren</button></form><div class="lock-err" id="lockErr" role="alert"></div>
+    <form id="lockF" autocomplete="off" class="${pin?'lock-pinf':''}"><input id="lockIn" type="password" ${pin?'readonly inputmode="none" tabindex="-1" maxlength="12"':'maxlength="200"'} autocomplete="${pin?'off':'current-password'}" placeholder="${pin?'PIN':'Passwort'}" aria-label="${pin?'PIN':'Passwort'}">
+    ${pin?`<div class="lock-dots" id="lockDots" aria-hidden="true"></div><div class="lock-pad" role="group" aria-label="Ziffern">${[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-k="${n}">${n}</button>`).join('')}<button type="button" data-k="del" aria-label="Löschen">⌫</button><button type="button" data-k="0">0</button><button type="submit" id="lockGo" aria-label="Entsperren">OK</button></div>`
+      :'<button class="btn primary" id="lockGo">Entsperren</button>'}</form><div class="lock-err" id="lockErr" role="alert"></div>
     <button type="button" class="btn ghost sm" id="lockForgot">${pin?'PIN':'Passwort'} vergessen?</button></div>`;
   if(!d.open)d.showModal();
   const inp=$('#lockIn',d),err=$('#lockErr',d),f=$('#lockF',d);
+  /* PIN: eigenes Ziffernfeld, damit die Tastatur des Geräts nicht aufgeht. Am PC funktionieren die Zifferntasten trotzdem. */
+  const focusIn=()=>{if(pin){d.tabIndex=-1;d.focus({preventScroll:true})}else inp.focus()};
+  const dots=()=>{const el=$('#lockDots',d);if(el)el.innerHTML=inp.value?'<i></i>'.repeat(inp.value.length):'<span>PIN eingeben</span>'};
+  const key=k=>{if(inp.disabled)return;if(k==='del')inp.value=inp.value.slice(0,-1);else if(inp.value.length<12)inp.value+=k;dots();inp.oninput()};
+  if(pin){$$('[data-k]',d).forEach(b=>{b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>key(b.dataset.k)});
+    d.onkeydown=e=>{if(/^[0-9]$/.test(e.key)){e.preventDefault();key(e.key)}else if(e.key==='Backspace'){e.preventDefault();key('del')}else if(e.key==='Enter'){e.preventDefault();f.requestSubmit()}};dots()}
   const wait=()=>{const cc=lockCfg();return cc&&cc.until>Date.now()?Math.ceil((cc.until-Date.now())/1000):0};
-  const tick=()=>{const s=wait();if(s){err.textContent=`Zu viele Fehlversuche. Bitte ${s} Sekunden warten.`;inp.disabled=true;setTimeout(tick,1000)}else if(inp.disabled){inp.disabled=false;err.textContent='';inp.focus()}};
+  const tick=()=>{const s=wait();if(s){err.textContent=`Zu viele Fehlversuche. Bitte ${s} Sekunden warten.`;inp.disabled=true;$$('.lock-pad button',d).forEach(b=>b.disabled=true);setTimeout(tick,1000)}else if(inp.disabled){inp.disabled=false;$$('.lock-pad button',d).forEach(b=>b.disabled=false);err.textContent='';focusIn()}};
   /* Automatisch entsperren, sobald die Eingabe stimmt – ohne Enter. Fehlversuche zählen nur beim Absenden. */
   let at=0,seq=0;inp.oninput=()=>{clearTimeout(at);err.textContent='';const v=inp.value;if(wait()||v.length<4)return;
     at=setTimeout(async()=>{const my=++seq;const ok=await lockVerify(v);if(ok&&my===seq&&inp.value===v&&locked){const cc=lockCfg();if(cc){cc.fails=0;cc.until=0;lockSave(cc)}unlock()}},pin?60:250)};
@@ -43,9 +50,9 @@ function showLock(){const c=lockCfg();if(!c){unlock();return}let d=$('#lockDlg')
     const ok=await lockVerify(v);$('#lockGo',d).disabled=false;const cc=lockCfg();
     if(ok){if(cc){cc.fails=0;cc.until=0;lockSave(cc)}unlock();return}
     if(cc){cc.fails=(cc.fails||0)+1;if(cc.fails>=5)cc.until=Date.now()+Math.min(900,30*2**(cc.fails-5))*1000;lockSave(cc)}
-    inp.value='';err.textContent=pin?'Falsche PIN.':'Falsches Passwort.';const b=$('.lock-box',d);b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');tick();inp.focus()};
+    inp.value='';err.textContent=pin?'Falsche PIN.':'Falsches Passwort.';const b=$('.lock-box',d);b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');if(pin)dots();tick();focusIn()};
   $('#lockForgot',d).onclick=()=>lockForgot(d);
-  tick();setTimeout(()=>inp.focus(),50)}
+  tick();setTimeout(focusIn,50)}
 function lockForgot(d){const syncOn=typeof sy!=='undefined'&&sy.cfg;
   d.innerHTML=`<div class="lock-box wide"><div class="lock-logo">${LOCK_IC}</div><h2>Dieses Gerät zurücksetzen?</h2>
     <p>Ohne PIN oder Passwort lässt sich die Sperre nur aufheben, indem Notara auf diesem Gerät zurückgesetzt wird:</p>
