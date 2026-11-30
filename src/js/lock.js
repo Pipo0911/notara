@@ -36,7 +36,10 @@ function showLock(){const c=lockCfg();if(!c){unlock();return}let d=$('#lockDlg')
   const inp=$('#lockIn',d),err=$('#lockErr',d),f=$('#lockF',d);
   const wait=()=>{const cc=lockCfg();return cc&&cc.until>Date.now()?Math.ceil((cc.until-Date.now())/1000):0};
   const tick=()=>{const s=wait();if(s){err.textContent=`Zu viele Fehlversuche. Bitte ${s} Sekunden warten.`;inp.disabled=true;setTimeout(tick,1000)}else if(inp.disabled){inp.disabled=false;err.textContent='';inp.focus()}};
-  f.onsubmit=async e=>{e.preventDefault();if(wait())return;const v=inp.value;if(!v)return;$('#lockGo',d).disabled=true;
+  /* Automatisch entsperren, sobald die Eingabe stimmt – ohne Enter. Fehlversuche zählen nur beim Absenden. */
+  let at=0,seq=0;inp.oninput=()=>{clearTimeout(at);err.textContent='';const v=inp.value;if(wait()||v.length<4)return;
+    at=setTimeout(async()=>{const my=++seq;const ok=await lockVerify(v);if(ok&&my===seq&&inp.value===v&&locked){const cc=lockCfg();if(cc){cc.fails=0;cc.until=0;lockSave(cc)}unlock()}},pin?60:250)};
+  f.onsubmit=async e=>{e.preventDefault();clearTimeout(at);seq++;if(wait())return;const v=inp.value;if(!v)return;$('#lockGo',d).disabled=true;
     const ok=await lockVerify(v);$('#lockGo',d).disabled=false;const cc=lockCfg();
     if(ok){if(cc){cc.fails=0;cc.until=0;lockSave(cc)}unlock();return}
     if(cc){cc.fails=(cc.fails||0)+1;if(cc.fails>=5)cc.until=Date.now()+Math.min(900,30*2**(cc.fails-5))*1000;lockSave(cc)}

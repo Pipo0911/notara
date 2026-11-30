@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.5.1
+- **App-Sperre ohne Enter:** Sobald die richtige PIN oder das richtige Passwort eingetippt ist, entsperrt Notara sofort. Enter ist nicht mehr nötig.
+- Beim Tippen wird noch kein Fehlversuch gezählt. Das passiert erst, wenn du eine falsche Eingabe mit Enter bestätigst.
+
 ## 2.5.0 · Word-Funktionen im Textkasten
 - **Automatisch formatieren beim Tippen, wie in Word:**
   - „- “ oder „* “ ergibt eine Aufzählung, „1. “ eine Nummerierung.
