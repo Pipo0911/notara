@@ -72,8 +72,16 @@ function notePen(e){if(e.pointerType==='pen'&&!penSeen()){try{localStorage.setIt
 function setPenOnly(v){try{localStorage.setItem(PENKEY,v?'on':'off')}catch(e){}toast(v?'Nur der Stift zeichnet. Mit dem Finger verschiebst du.':'Stift und Finger zeichnen.')}
 const penOnlyBtn=()=>HAS_TOUCH?`<button type="button" class="pen-only${penOnly()?' on':''}" data-penonly aria-pressed="${penOnly()}" title="Nur mit dem Stift zeichnen, Finger und Handballen werden ignoriert">✍︎<span>Nur Stift</span></button>`:'';
 /* Stift auf iPad: Scrollen verhindern, Finger dürfen weiter scrollen */
-function stylusNoScroll(el,active){const h=e=>{if(active()&&[...e.changedTouches].some(t=>t.touchType==='stylus'))e.preventDefault()};
+function stylusNoScroll(el,active,drawing){const h=e=>{if(!active())return;const ts=[...e.touches,...e.changedTouches];
+    /* Stift, laufender Strich oder Handballen (grosse Auflagefläche): nicht scrollen, sonst bricht Safari den Strich ab */
+    if((drawing&&drawing())||ts.some(t=>t.touchType==='stylus'||isPalm(t)))e.preventDefault()};
   el.addEventListener('touchstart',h,{passive:false});el.addEventListener('touchmove',h,{passive:false})}
+const isPalm=t=>(t.radiusX||0)>=24||(t.radiusY||0)>=24||(t.width||0)>=48;
+/* Inkrementeller, geglätteter Pfad: pro neuem Punkt nur ein Stück anhängen statt alles neu zu berechnen */
+function livePath(){let d='',a=null,b=null;return{add(x,y){if(!a){a=[x,y];d=`M${x} ${y}`;return}if(b){d+=`Q${b[0]} ${b[1]} ${((b[0]+x)/2).toFixed(1)} ${((b[1]+y)/2).toFixed(1)}`}b=[x,y]},
+  get(){return a?d+(b?`L${b[0]} ${b[1]}`:`L${a[0]+.1} ${a[1]+.1}`):''}}}
+/* Alle Zwischenpunkte eines Pointer-Ereignisses (Apple Pencil liefert bis zu 240 pro Sekunde) */
+const coalesced=e=>{try{const l=e.getCoalescedEvents&&e.getCoalescedEvents();if(l&&l.length)return l}catch(x){}return[e]};
 
 function mountPage(host,n,onChange,opt={}){
   if(!n.page)n.page=blankPage();const pg=n.page;
@@ -126,7 +134,7 @@ function mountPage(host,n,onChange,opt={}){
     for(const s of pg.ink)for(const q of s.p.split(' ')){const[x,y]=q.split(',').map(Number);if(x>W)W=x;if(y>H)H=y}
     cv.style.width=Math.max(sc.clientWidth-2,W+400,isPhone()?0:1100)+'px';cv.style.height=Math.max(sc.clientHeight-2,H+500,1200)+'px';
     svg.setAttribute('width',cv.offsetWidth);svg.setAttribute('height',cv.offsetHeight)};
-  const pos=e=>{const r=cv.getBoundingClientRect();return{x:Math.round(e.clientX-r.left),y:Math.round(e.clientY-r.top)}};
+  const pos=e=>{const r=cv.getBoundingClientRect();return{x:Math.round((e.clientX-r.left)*10)/10,y:Math.round((e.clientY-r.top)*10)/10}};
 
   /* ---------- Elemente zeichnen ---------- */
   const itemEl=it=>{const d=document.createElement('div');d.className='pg-item pg-'+it.t;d.dataset.id=it.id;
@@ -198,22 +206,26 @@ function mountPage(host,n,onChange,opt={}){
   /* ---------- Zeichnen und Radieren ---------- */
   let cur=null;
   const startInk=e=>{const p=pos(e);
-    if(st.tool==='erase'){pushUndo();eraseAt(p);cv.setPointerCapture(e.pointerId);cur={erase:true};return}
+    if(st.tool==='erase'){pushUndo();eraseAt(p);try{cv.setPointerCapture(e.pointerId)}catch(x){}cur={erase:true,pid:e.pointerId,pen:e.pointerType==='pen'};return}
     const mk=st.tool==='mark'||(st.tool==='text'&&false);
-    cur={id:uid(),c:mk?st.mark:st.pen,w:mk?Math.max(10,st.size*4):st.size,a:mk?.38:1,pts:[[p.x,p.y]]};
+    cur={id:uid(),c:mk?st.mark:st.pen,w:mk?Math.max(10,st.size*4):st.size,a:mk?.38:1,pts:[[p.x,p.y]],pid:e.pointerId,pen:e.pointerType==='pen',path:livePath(),raf:0};cur.path.add(p.x,p.y);
     const el=document.createElementNS('http://www.w3.org/2000/svg','path');el.setAttribute('stroke',cur.c);el.setAttribute('stroke-width',cur.w);el.setAttribute('stroke-opacity',cur.a);
-    el.setAttribute('fill','none');el.setAttribute('stroke-linecap','round');el.setAttribute('stroke-linejoin','round');if(cur.a<1)el.setAttribute('class','mk');svg.appendChild(el);cur.el=el;
+    el.setAttribute('fill','none');el.setAttribute('stroke-linecap','round');el.setAttribute('stroke-linejoin','round');if(cur.a<1)el.setAttribute('class','mk');el.setAttribute('d',cur.path.get());svg.appendChild(el);cur.el=el;
     try{cv.setPointerCapture(e.pointerId)}catch(x){}};
   const eraseAt=p=>{const before=pg.ink.length;pg.ink=pg.ink.filter(s=>{const r=s.w/2+10;return!s.p.split(' ').some(q=>{const[x,y]=q.split(',').map(Number);return Math.abs(x-p.x)<r&&Math.abs(y-p.y)<r})});
     if(pg.ink.length!==before)drawInk()};
-  stylusNoScroll(cv,()=>['pen','mark','erase'].includes(st.tool)&&penOnly());
-  cv.addEventListener('pointerdown',e=>{notePen(e);if(e.pointerType==='touch'&&['pen','mark','erase'].includes(st.tool)&&penOnly())return;const penInput=e.pointerType==='pen'&&st.tool==='text'&&(e.target===cv||e.target===svg);
+  stylusNoScroll(cv,()=>['pen','mark','erase'].includes(st.tool)&&penOnly(),()=>!!cur);
+  cv.addEventListener('pointerdown',e=>{notePen(e);
+    /* Während ein Strich läuft, zählt nur dieser eine Zeiger – Handballen und weitere Finger werden ignoriert */
+    if(cur){if(e.pointerType==='pen'&&!cur.pen){cur.el&&cur.el.remove();cur=null}else{if(e.pointerType!=='mouse')e.preventDefault();return}}
+    if(e.pointerType==='touch'&&['pen','mark','erase'].includes(st.tool)&&penOnly())return;const penInput=e.pointerType==='pen'&&st.tool==='text'&&(e.target===cv||e.target===svg);
     if(!(st.tool!=='text'||penInput))return;if(e.target.closest&&e.target.closest('.pg-item')&&!penInput&&st.tool==='text')return;
     e.preventDefault();if(penInput)penClick=true;startInk(e)});
-  cv.addEventListener('pointermove',e=>{if(!cur)return;const p=pos(e);
-    if(cur.erase){eraseAt(p);return}
-    const l=cur.pts[cur.pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<1.5)return;cur.pts.push([p.x,p.y]);cur.el.setAttribute('d',strokePath(cur.pts.map(q=>q.join(',')).join(' ')))});
-  const endInk=()=>{if(!cur)return;const c=cur;cur=null;if(c.erase){fit();changed();return}
+  cv.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==cur.pid)return;window.__pgTouch=Date.now();
+    if(cur.erase){eraseAt(pos(e));return}
+    const c=cur;for(const ev of coalesced(e)){const p=pos(ev),l=c.pts[c.pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<.8)continue;p.x=Math.round(p.x*10)/10;p.y=Math.round(p.y*10)/10;c.pts.push([p.x,p.y]);c.path.add(p.x,p.y)}
+    if(!c.raf)c.raf=requestAnimationFrame(()=>{c.raf=0;if(c.el)c.el.setAttribute('d',c.path.get())})},{passive:true});
+  const endInk=e=>{if(!cur||(e&&e.pointerId!==cur.pid))return;const c=cur;cur=null;if(c.raf)cancelAnimationFrame(c.raf);if(c.el)c.el.setAttribute('d',c.path.get());if(c.erase){fit();changed();return}
     if(c.pts.length){pushUndo();pg.ink.push({id:c.id,c:c.c,w:c.w,a:c.a,p:c.pts.map(q=>q.join(',')).join(' ')});c.el.dataset.id=c.id;$('#pgHint',host).hidden=true;fit();changed()}};
   cv.addEventListener('pointerup',endInk);cv.addEventListener('pointercancel',endInk);
 

@@ -1010,3 +1010,6 @@ html.locked .app,html.locked #toast,html.locked #banner,html.locked dialog:not(#
 .lock-pad #lockGo{background:var(--accent);color:#fff;font-size:18px;font-weight:700}
 .lock-pad button:disabled{opacity:.35}
 @media (max-height:620px){.lock-pad{grid-template-columns:repeat(3,60px);gap:10px}.lock-pad button{width:60px;height:60px;font-size:24px}.lock-logo{display:none}}
+/* Stifteingabe: keine Textauswahl, Lupe oder Kontextmenü beim Zeichnen */
+.pg-canvas.tool-pen,.pg-canvas.tool-mark,.pg-canvas.tool-erase,.wb-stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pg-canvas.tool-pen .pg-item,.pg-canvas.tool-mark .pg-item,.pg-canvas.tool-erase .pg-item{-webkit-user-select:none;user-select:none}

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2.5.4 · Stifteingabe zuverlässiger und flüssiger
+- **Keine abgebrochenen Striche mehr:** Wenn beim Schreiben der Handballen oder ein Finger aufliegt oder abhebt, läuft der Strich jetzt weiter. Vorher konnte das den Strich beenden oder ganz verwerfen.
+- **Wenn Safari einen Strich abbricht** (z. B. weil die Seite scrollen wollte), bleibt das bisher Gezeichnete erhalten.
+- **Flüssiger:** Alle Zwischenpunkte des Apple Pencil werden erfasst, bis zu 240 pro Sekunde. Gezeichnet wird synchron mit dem Bildschirm, auch lange Striche bleiben schnell.
+- **Genauer:** Die Positionen werden auf Zehntelpixel erfasst statt auf ganze Pixel.
+- **Handballen-Erkennung:** Grosse Auflageflächen werden beim Zeichnen ignoriert und verschieben die Seite nicht. Setzt der Stift auf, nachdem der Ballen das Whiteboard schon verschoben hat, wird die Verschiebung rückgängig gemacht.
+- Beim Zeichnen erscheinen keine Textauswahl, Lupe oder Kontextmenü mehr.
+- Während eines langen Strichs wird nicht synchronisiert. So kann der Abgleich den Strich nicht unterbrechen.
+
 ## 2.5.3
 - iPhone/iPad: Liegt ein Update bereit, während Notara gesperrt ist, wird es sofort übernommen. Neue Versionen sind so schon auf der Sperrmaske aktiv, ohne zuerst entsperren und „Jetzt aktualisieren“ tippen zu müssen.
 

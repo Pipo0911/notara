@@ -205,10 +205,10 @@ function mountWB(host,fid){
     const tEl=e.target.closest&&e.target.closest('.wb-it'),it=tEl&&b.items.find(x=>x.id===tEl.dataset.id),hd=e.target.closest&&e.target.closest('.wb-h');
     if(e.button===1||st.space||tool==='hand'){act={k:'pan',sx,sy,vx:v.x,vy:v.y,moved:false,tool};return}
     if(tool==='pen'||tool==='mark'){const mk=tool==='mark',z=Math.max(.1,v.z);
-      const c={id:uid(),c:mk?P.col.mark:P.col.pen,w:rnd(Math.max(.3,(mk?Math.max(14,P.size*4):P.size)/z)),a:mk?.38:1,pts:[[rnd(w.x),rnd(w.y)]]};
+      const c={id:uid(),c:mk?P.col.mark:P.col.pen,w:rnd(Math.max(.3,(mk?Math.max(14,P.size*4):P.size)/z)),a:mk?.38:1,pts:[[rnd(w.x),rnd(w.y)]],path:livePath(),raf:0};c.path.add(c.pts[0][0],c.pts[0][1]);
       const el=document.createElementNS('http://www.w3.org/2000/svg','path');el.setAttribute('stroke',c.c);el.setAttribute('stroke-width',c.w);el.setAttribute('stroke-opacity',c.a);
       el.setAttribute('fill','none');el.setAttribute('stroke-linecap','round');el.setAttribute('stroke-linejoin','round');if(mk)el.setAttribute('class','mk');
-      el.setAttribute('d',strokePath(c.pts.map(q=>q.join(',')).join(' ')));svg.appendChild(el);c.el=el;act={k:'draw',c};return}
+      el.setAttribute('d',c.path.get());svg.appendChild(el);c.el=el;act={k:'draw',c};return}
     if(tool==='erase'){act={k:'erase',s0:snap(),hit:eraseAt(w)};return}
     if(hd&&it){act={k:'resize',it,h:hd.dataset.h,x0:it.x,y0:it.y,w0:it.w,h0:it.h,sx,sy,s0:snap(),moved:false};return}
     if(tool==='shape'){const s={id:uid(),t:'shape',k:P.shape,x:Math.round(w.x),y:Math.round(w.y),w:0,h:0,c:P.col.shape,f:'',sw:Math.max(1,Math.round(P.size/Math.max(.5,v.z)))};act={k:'shape',s,sx,sy,s0:snap(),added:false};return}
@@ -218,8 +218,8 @@ function mountWB(host,fid){
     act={k:'pan',sx,sy,vx:v.x,vy:v.y,moved:false,tool}};
   const moveAct=e=>{const a=act;if(!a)return;const dx=e.clientX-a.sx,dy=e.clientY-a.sy;
     if(a.k==='pan'){if(!a.moved&&Math.hypot(dx,dy)<4)return;a.moved=true;v.x=a.vx+dx;v.y=a.vy+dy;applyView();return}
-    if(a.k==='draw'){const w=toW(e.clientX,e.clientY),p=a.c.pts,l=p[p.length-1];if(Math.hypot(w.x-l[0],w.y-l[1])<1.2/v.z)return;
-      p.push([rnd(w.x),rnd(w.y)]);a.c.el.setAttribute('d',strokePath(p.map(q=>q.join(',')).join(' ')));return}
+    if(a.k==='draw'){const c=a.c,p=c.pts;for(const ev of coalesced(e)){const w=toW(ev.clientX,ev.clientY),l=p[p.length-1];if(Math.hypot(w.x-l[0],w.y-l[1])<.7/v.z)continue;const x=rnd(w.x),y=rnd(w.y);p.push([x,y]);c.path.add(x,y)}
+      if(!c.raf)c.raf=requestAnimationFrame(()=>{c.raf=0;c.el.setAttribute('d',c.path.get())});return}
     if(a.k==='erase'){if(eraseAt(toW(e.clientX,e.clientY)))a.hit=true;return}
     const wx=dx/v.z,wy=dy/v.z;
     if(a.k==='move'){if(!a.moved&&Math.hypot(dx,dy)<4)return;a.moved=true;a.it.x=Math.round(a.x0+wx);a.it.y=Math.round(a.y0+wy);const d=elOf(a.it.id);if(d)place(d,a.it);posSel();return}
@@ -238,7 +238,7 @@ function mountWB(host,fid){
   const normShape=s=>{if(s.k!=='line'&&s.k!=='arrow'){if(s.w<0){s.x+=s.w;s.w=-s.w}if(s.h<0){s.y+=s.h;s.h=-s.h}}};
   const endAct=(e,cancel)=>{const a=act;act=null;if(!a)return;
     if(a.k==='pan'){if(!a.moved&&!cancel&&a.tool==='select')select(null);return}
-    if(a.k==='draw'){if(cancel){a.c.el.remove();return}const c=a.c;pushUndo();b.ink.push({id:c.id,c:c.c,w:c.w,a:c.a,p:c.pts.map(q=>q.join(',')).join(' ')});c.el.dataset.id=c.id;changed();return}
+    if(a.k==='draw'){if(a.c.raf)cancelAnimationFrame(a.c.raf);if(cancel){a.c.el.remove();return}const c=a.c;c.el.setAttribute('d',c.path.get());pushUndo();b.ink.push({id:c.id,c:c.c,w:c.w,a:c.a,p:c.pts.map(q=>q.join(',')).join(' ')});c.el.dataset.id=c.id;changed();return}
     if(a.k==='erase'){if(a.hit){pushSnap(a.s0);changed()}return}
     if(a.k==='move'){if(a.moved){pushSnap(a.s0);changed()}else if(!cancel){const it=a.it;
         if((it.t==='text'||it.t==='sticky')&&(a.was||a.tool==='text'))edit(it);}return}
@@ -253,19 +253,29 @@ function mountWB(host,fid){
     if(e.target.closest('.wb-tx')&&e.target.closest('.wb-tx').isContentEditable)return;
     if(isEditing())document.activeElement.blur();
     if(e.pointerType==='mouse'&&e.button===2)return;
-    e.preventDefault();notePen(e);window.__pgTouch=Date.now();wb.focus({preventScroll:true});
+    e.preventDefault();notePen(e);window.__pgTouch=Date.now();
+    const inkTool=['pen','mark','erase'].includes(P.tool);
+    /* Läuft ein Stift-Strich, werden Handballen und Finger ignoriert */
+    if(act&&act.k!=='pinch'&&act.ptype==='pen'&&e.pointerType!=='pen')return;
+    /* Handballen (grosse Auflagefläche) beim Zeichnen ignorieren */
+    if(e.pointerType==='touch'&&inkTool&&((e.width||0)>=40||(e.height||0)>=40))return;
+    /* Stift setzt auf, während Finger/Ballen aufliegen: deren Verschieben rückgängig machen und zeichnen */
+    if(e.pointerType==='pen'&&PT.size&&(!act||act.ptype!=='pen')){if(act&&act.k==='pan'&&act.moved){v.x=act.vx;v.y=act.vy;applyView()}if(act&&act.k!=='pinch'&&act.k!=='pan')endAct(null,true);act=null;PT.clear()}
+    wb.focus({preventScroll:true});
     if(e.isPrimary&&PT.size){PT.clear();if(act&&act.k!=='pinch')endAct(null,true);act=null}
     PT.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.pointerType});try{stage.setPointerCapture(e.pointerId)}catch(x){}
     if(PT.size===2&&[...PT.values()].every(p=>p.t==='touch')){endAct(null,act&&(act.k==='draw'||act.k==='shape'));const g=pinch();act={k:'pinch',d0:g.d,m0:g.m,v0:{...v}};return}
     if(PT.size>1||(act&&act.k==='pinch'))return;
-    begin(e)});
+    begin(e);if(act){act.pid=e.pointerId;act.ptype=e.pointerType}});
   stage.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;PT.set(e.pointerId,{...PT.get(e.pointerId),x:e.clientX,y:e.clientY});window.__pgTouch=Date.now();
     if(act&&act.k==='pinch'){if(PT.size<2)return;const g=pinch(),r=R(),z=Math.max(.1,Math.min(5,act.v0.z*g.d/act.d0));
       const wx=(act.m0.x-r.left-act.v0.x)/act.v0.z,wy=(act.m0.y-r.top-act.v0.y)/act.v0.z;v.z=z;v.x=g.m.x-r.left-wx*z;v.y=g.m.y-r.top-wy*z;applyView();return}
-    if(PT.size===1)moveAct(e)});
+    if(act&&act.pid===e.pointerId)moveAct(e)});
   const up=e=>{if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);
     if(act&&act.k==='pinch'){if(!PT.size)act=null;return}
-    endAct(e,e.type==='pointercancel')};
+    if(act&&act.pid!==undefined&&act.pid!==e.pointerId)return;
+    /* Bricht der Browser einen Strich ab, bleibt das bisher Gezeichnete erhalten */
+    endAct(e,e.type==='pointercancel'&&!(act&&(act.k==='draw'||act.k==='erase')))};
   stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
   stage.addEventListener('dblclick',e=>{const tEl=e.target.closest('.wb-it'),it=tEl&&b.items.find(x=>x.id===tEl.dataset.id);
     if(it&&(it.t==='text'||it.t==='sticky'))edit(it);else if(it&&it.t==='img')lightbox(it.src);
