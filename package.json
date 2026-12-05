@@ -1,7 +1,7 @@
 {
   "name": "kanban-notizen",
   "private": true,
-  "version": "2.5.4",
+  "version": "2.5.5",
   "description": "Notara als Desktop-App (Tauri)",
   "scripts": {
     "tauri": "tauri",

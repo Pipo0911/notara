@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.5.5 · PIN-Eingabe am PC
+- **Desktop-App (Windows):** Die Sperre zeigt bei einer PIN kein Ziffernfeld mehr, sondern ein normales Eingabefeld für die Tastatur.
+- **Web-App (iPhone/iPad):** Das eigene Ziffernfeld bleibt, damit die Gerätetastatur nicht aufgeht.
+
 ## 2.5.4 · Stifteingabe zuverlässiger und flüssiger
 - **Keine abgebrochenen Striche mehr:** Wenn beim Schreiben der Handballen oder ein Finger aufliegt oder abhebt, läuft der Strich jetzt weiter. Vorher konnte das den Strich beenden oder ganz verwerfen.
 - **Wenn Safari einen Strich abbricht** (z. B. weil die Seite scrollen wollte), bleibt das bisher Gezeichnete erhalten.
