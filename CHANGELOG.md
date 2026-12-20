@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.8.0 · Grunddesign „Notizbuch“
+- **Seitenleiste als Buchdeckel:** tiefes Tintenblau mit heller Schrift und einer feinen Naht wie bei einer Buchbindung.
+- **Papier und Tinte:** heller, papierweisser Hintergrund mit kühlen Linien, kräftigeres Tintenblau als Akzentfarbe.
+- **Buchschrift für Titel:** Seitentitel, Notiztitel und Notizbuch-Seiten in einer klassischen Buchschrift (Palatino am PC, Iowan auf iPhone/iPad).
+- **Sperrbildschirm** im Look eines geschlossenen Notizbuchs.
+- Der Dunkelmodus ist passend abgestimmt.
+
 ## 2.7.0 · Neues Erscheinungsbild
 - **Ruhiger und klarer:** feinere Konturen statt schwerer Rahmen, einheitliche Höhen für Felder und Buttons, sichtbarer Fokus-Ring bei Tastaturbedienung.
 - **Board:** leichtere Spalten, Karten mit feiner Kontur, Anzahl als kleines Abzeichen. Im Dunkelmodus sind die Kartenfarben klarer.
