@@ -27,11 +27,15 @@ function shrink(file){return new Promise((res,rej)=>{const fr=new FileReader();f
 function lightbox(src){const d=$('#lightbox');d.innerHTML=`<img src="${imgSrc(src)}" alt="Bild">`;d.onclick=()=>d.close();d.showModal()}
 let edCur=null,edNav=false,curAC=null;
 function openNote(sid,id,opt={}){
-  const s=spaceById(sid),n=s&&byId(s,id);if(!n)return;const dlg=$('#dlg');
+  const s=spaceById(sid),n=s&&byId(s,id);if(!n)return;
+  if(DB.active!==s.id&&SPACE_VIEWS.includes(DB.ui.view)){DB.active=s.id;render()}
+  /* Listen-Ansicht auf breiten Bildschirmen: Notiz rechts im Bereich statt im Dialog */
+  const inPane=!opt.dialog&&!$('#dlg').open&&typeof usePane==='function'&&usePane(),dlg=inPane?notePane():$('#dlg');
   if(dlg.open){if(opt.fromLink&&edCur&&edCur.id!==id)edStack.push(edCur);
     edNav=true;const f=dlg.onclose;dlg.onclose=null;if(f)f();edNav=false}
   else if(!opt.back)edStack=[];
   edCur={sid:s.id,id:n.id};
+  if(inPane){dlg._n=n;listSel()[s.id]=n.id;setTimeout(markListSel,0)}
   const before0={v:n._new?null:snapOf(n)},origTitle=n.title;
   if(DB.active!==s.id&&SPACE_VIEWS.includes(DB.ui.view)){DB.active=s.id;render()}
   ui.edTab=n.body.trim()&&!n._new&&n._dailyFresh===undefined?'preview':'write';
@@ -50,7 +54,7 @@ function openNote(sid,id,opt={}){
     <div id="edTextWrap"></div>
     <div class="ed-sec"><div class="ed-sec-h">Checkliste <span class="muted sm" id="ckCnt"></span><span class="spacer"></span><button type="button" class="link sm" id="ckClear" hidden>Erledigte entfernen</button></div><div id="ckList"></div><input class="ck-add" id="ckAdd" placeholder="+ Punkt hinzufügen (Enter)" aria-label="Checklistenpunkt hinzufügen"></div>
     <div class="ed-grid">
-      <div class="fld"><label for="edCol">Spalte</label><select id="edCol">${s.columns.map(c=>`<option value="${c.id}"${c.id===n.colId?' selected':''}>${esc(c.name)}${c.done?' ✓':''}</option>`).join('')}</select></div>
+      <div class="fld"><label for="edCol">Status</label><select id="edCol">${s.columns.map(c=>`<option value="${c.id}"${c.id===n.colId?' selected':''}>${esc(c.name)}${c.done?' ✓':''}</option>`).join('')}</select></div>
       <div class="fld"><label for="edDue">Termin</label><input type="date" id="edDue" value="${esc(n.due)}"></div>
       <div class="fld"><label for="edTime">Uhrzeit</label><input type="time" id="edTime" value="${esc(n.dueTime)}"${n.due?'':' disabled'}></div>
       <div class="fld"><label for="edRem">Erinnerung</label><select id="edRem"></select><input type="datetime-local" id="edRemAt" hidden><small id="edRemInfo"></small></div>
@@ -186,4 +190,4 @@ function openNote(sid,id,opt={}){
   if(!dlg.open)dlg.showModal();
   if(n._new)$('#edTitle',dlg).focus();
   else if(n._dailyFresh!==undefined&&$('#edBody',dlg)){const b=$('#edBody',dlg),i=b.value.indexOf('- ');b.focus();const p=i<0?b.value.length:i+2;b.setSelectionRange(p,p);b.scrollTop=0}
-  else{const ed=$('#ed',dlg);ed.tabIndex=-1;ed.focus({preventScroll:true});$('.ed-body',dlg).scrollTop=0}}
+  else{const ed=$('#ed',dlg);ed.tabIndex=-1;if(!inPane)ed.focus({preventScroll:true});$('.ed-body',dlg).scrollTop=0}}

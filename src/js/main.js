@@ -20,7 +20,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#ctx')){e.preventDefault();closeMenu();return}
   if((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();if(!$('#pal').open&&!$('#dlg2').open){if($('#dlg').open)$('#dlg').close();openPalette()}return}
   if($('#dlg').open||$('#dlg2').open||$('#pal').open||$('#lightbox').open)return;
-  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||e.ctrlKey||e.metaKey||e.altKey||(e.target.closest&&e.target.closest('#notePane')))return;
   const v=DB.ui.view,k=e.key.toLowerCase();
   if(k==='n'||k==='c'){e.preventDefault();createNote(sp().id)}
   else if(e.key==='/'){const q=$('#q');if(q){e.preventDefault();q.focus()}else{e.preventDefault();openPalette()}}
@@ -31,5 +31,7 @@ document.addEventListener('keydown',e=>{
   else if(['1','2','3','4'].includes(e.key))setView(SPACE_VIEWS[+e.key-1])});
 /* ============ Start ============ */
 {const u=loadUi();DB=normDB({ui:u.ui,active:u.active})}
+/* Version 2.9: Listen-Ansicht wird einmalig zur Standardansicht (das Board bleibt als Tab erhalten) */
+try{if(!localStorage.getItem('kanban-notizen-list-v1')){localStorage.setItem('kanban-notizen-list-v1','1');if(DB.ui.view==='board')DB.ui.view='list'}}catch(e){}
 applyTheme();render();lockBoot();setStatus('Lade Notizen …');if(WEB)document.documentElement.classList.add('web');if(STANDALONE)document.documentElement.classList.add('standalone');
 tauriInit().then(async()=>{await syncStart();await deskLoad();remindStart()});

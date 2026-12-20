@@ -25,7 +25,7 @@ function stopTimer(s,n,quiet){if(!n.timerStart)return;const st=Date.parse(n.time
   n.time.push({id:uid(),day:isoDay(new Date(st)),min:Math.max(1,min),text:'',start:new Date(st).toISOString(),end:new Date(en).toISOString()});
   save();renderAll();if(!quiet)toast(`${hShort(Math.max(1,min))} erfasst bei „${noteLabel(n)}“`)}
 function toggleTimer(s,n){n.timerStart?stopTimer(s,n):startTimer(s,n)}
-function renderAll(){render();if($('#dlg').open&&edRefresh)edRefresh()}
+function renderAll(){render();if(($('#dlg').open||($('#notePane')||{}).open)&&edRefresh)edRefresh()}
 let edRefresh=null;
 setInterval(()=>{const r=runningTimer();const el=$('#timerTime');if(r&&el)el.textContent=clock(Date.now()-Date.parse(r.n.timerStart));
   $$('[data-runclock]').forEach(x=>{const nn=r&&r.n.id===x.dataset.runclock?r.n:null;if(nn)x.textContent=clock(Date.now()-Date.parse(nn.timerStart)).replace(/^00:/,'')})},1000);

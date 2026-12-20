@@ -36,7 +36,7 @@ const wbSaveView=()=>{try{localStorage.setItem(WBVKEY,JSON.stringify(wbViews))}c
 const wbPrefs={tool:'select',size:4,shape:'rect',col:{pen:PEN_COLORS[0],mark:MARK_COLORS[0],shape:'#2f5bd3',sticky:WB_STICKY[0],text:'#1d1f24'}};
 function openWB(fid){if(!folderById(fid))return;DB.ui.wb=fid;expandTo(fid);setView('wb')}
 function renderWB(el){const fid=DB.ui.wb;
-  if(!folderById(fid)){if(!tv.loaded){el.innerHTML='<div class="empty" style="padding:40px">Lade …</div>';return}DB.ui.view='board';render();return}
+  if(!folderById(fid)){if(!tv.loaded){el.innerHTML='<div class="empty" style="padding:40px">Lade …</div>';return}DB.ui.view='list';render();return}
   if(wbCtl){wbCtl.destroy();wbCtl=null}
   if(!DB.boards[fid])DB.boards[fid]=blankBoard();
   wbCtl=mountWB(el,fid)}

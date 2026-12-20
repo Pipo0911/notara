@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.9.0 · Neue Listen-Ansicht
+- **Liste statt Kanban als Standard:** Links stehen die Notizen, sortiert nach Termin (Angeheftet, Überfällig, Heute, Morgen, Nächste 7 Tage, Später, Ohne Termin). Rechts ist die gewählte Notiz direkt offen – kein Dialog mehr, der sich über alles legt.
+- **Abhaken mit einem Klick:** Der Kreis vor jeder Notiz markiert sie als erledigt. Erledigte Notizen sind unten eingeklappt.
+- Pfeiltasten ↑/↓ wechseln zwischen den Notizen, Taste N legt eine neue an. Die zuletzt geöffnete Notiz pro Space wird gemerkt.
+- **iPhone:** volle Liste, ein Tipp öffnet die Notiz wie gewohnt.
+- Das **Board** bleibt als Tab erhalten. Das Feld „Spalte“ heisst jetzt „Status“.
+
 ## 2.8.0 · Grunddesign „Notizbuch“
 - **Seitenleiste als Buchdeckel:** tiefes Tintenblau mit heller Schrift und einer feinen Naht wie bei einer Buchbindung.
 - **Papier und Tinte:** heller, papierweisser Hintergrund mit kühlen Linien, kräftigeres Tintenblau als Akzentfarbe.

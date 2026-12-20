@@ -96,7 +96,7 @@ function normDB(d){
   d=d||{};
   let spaces=arr(d.spaces).filter(Boolean).map(s=>arr(s.columns).length||!arr(s.statuses).length?normSpace(s):fromV2(s)).filter(Boolean);
   if(!spaces.length)spaces=seedSpaces();
-  const ui0=Object.assign({view:'board'},d.ui||{});if(![...SPACE_VIEWS,...GLOBAL_VIEWS].includes(ui0.view))ui0.view='board';
+  const ui0=Object.assign({view:'list'},d.ui||{});if(![...SPACE_VIEWS,...GLOBAL_VIEWS].includes(ui0.view))ui0.view='list';
   const fl=arr(d.folders).filter(f=>f&&f.name).map(f=>({id:okId(f.id)?String(f.id):uid(),name:String(f.name).slice(0,60),parent:okId(f.parent)?String(f.parent):'',collapsed:!!f.collapsed}));
   const fids=new Set(fl.map(f=>f.id));fl.forEach(f=>{if(!fids.has(f.parent)||f.parent===f.id)f.parent=''});
   fl.forEach(f=>{let p=f.parent;const seen=new Set([f.id]);let g=0;while(p&&g++<100){if(seen.has(p)){f.parent='';break}seen.add(p);p=(fl.find(x=>x.id===p)||{}).parent}});

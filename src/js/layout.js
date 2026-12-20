@@ -3,13 +3,13 @@
 'use strict';
 /* ============ Navigation & Grundgerüst ============ */
 function setView(v){DB.ui.view=v;$('.app').classList.remove('menu-open');save(true);render()}
-function goSpace(id){DB.active=id;const gs=spaceById(id);if(gs)expandTo(gs.folder);if(!SPACE_VIEWS.includes(DB.ui.view))DB.ui.view='board';ui.filters=blankF();$('.app').classList.remove('menu-open');save(true);render()}
+function goSpace(id){DB.active=id;const gs=spaceById(id);if(gs)expandTo(gs.folder);if(!SPACE_VIEWS.includes(DB.ui.view))DB.ui.view='list';ui.filters=blankF();$('.app').classList.remove('menu-open');save(true);render()}
 function applyTheme(){const t=DB.settings.theme;if(t==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
 function render(){renderSide();renderHead();renderFbar();renderContent();renderBanner();renderTabbar();updateBadge()}
 /* Untere Leiste auf dem Handy */
 function renderTabbar(){const el=$('#tabbar');if(!el)return;const v=DB.ui.view,isSp=SPACE_VIEWS.includes(v),ct=countToday();
   const it=(act,icon,label,on,extra='')=>`<button class="tb-it${on?' on':''}" data-act="${act}"${extra}>${icon}<span>${label}</span></button>`;
-  el.innerHTML=it('view',SVG.board,'Board',isSp,' data-v="board"')+it('view',SVG.today,'Heute',v==='today',' data-v="today"').replace('</span></button>',`</span>${ct?`<i class="tb-badge">${ct}</i>`:''}</button>`)
+  el.innerHTML=it('view',SVG.listView,'Notizen',isSp,` data-v="${isSp&&v!=='list'?v:'list'}"`)+it('view',SVG.today,'Heute',v==='today',' data-v="today"').replace('</span></button>',`</span>${ct?`<i class="tb-badge">${ct}</i>`:''}</button>`)
     +`<button class="tb-new" data-act="create" aria-label="Neue Notiz">+</button>`
     +it('daily',SVG.daily,'Tag',false)+it('palette',SVG.search.replace(/14/g,'18'),'Suchen',false)}
 function countToday(){let n=0;for(const x of allNotes()){const st=dueState(x.s,x.n);if(st==='late'||(x.n.due===today()&&!isDone(x.s,x.n)))n++}return n}
@@ -75,7 +75,7 @@ async function moveSpaceDlg(s){const r=await ask({title:`„${s.name}“ verschi
   s.folder=r.p;expandTo(s.folder);save();render();toast(r.p?`Verschoben nach „${folderChain(r.p).map(x=>x.name).join(' › ')}“`:'Auf die oberste Ebene verschoben')}
 async function deleteFolder(f){const subs=DB.folders.filter(x=>x.parent===f.id).length,sps=DB.spaces.filter(x=>x.folder===f.id).length,par=folderById(f.parent);
   const r=await ask({title:`Kategorie „${f.name}“ auflösen?`,text:`Es wird nichts gelöscht: ${sps||subs?`${sps} Space${sps===1?'':'s'}${subs?` und ${subs} Unterkategorie${subs===1?'':'n'}`:''} wandern nach <b>${par?esc(par.name):'oberste Ebene'}</b>.`:'Die Kategorie ist leer.'}${wbCount(f.id)?' <b>Das Whiteboard der Kategorie wird gelöscht.</b>':''}`,ok:'Auflösen',danger:true});if(!r)return;
-  const snap=JSON.stringify(DB);delete DB.boards[f.id];if(DB.ui.view==='wb'&&DB.ui.wb===f.id)DB.ui.view='board';DB.folders.forEach(x=>{if(x.parent===f.id)x.parent=f.parent});DB.spaces.forEach(x=>{if(x.folder===f.id)x.folder=f.parent});DB.folders=DB.folders.filter(x=>x!==f);save();render();toast(`Kategorie „${f.name}“ aufgelöst`,{undo:snap})}
+  const snap=JSON.stringify(DB);delete DB.boards[f.id];if(DB.ui.view==='wb'&&DB.ui.wb===f.id)DB.ui.view='list';DB.folders.forEach(x=>{if(x.parent===f.id)x.parent=f.parent});DB.spaces.forEach(x=>{if(x.folder===f.id)x.folder=f.parent});DB.folders=DB.folders.filter(x=>x!==f);save();render();toast(`Kategorie „${f.name}“ aufgelöst`,{undo:snap})}
 let treeDrag=null;
 function clearDrop(){$$('#side .drop-before,#side .drop-after,#side .drop-into').forEach(x=>x.classList.remove('drop-before','drop-after','drop-into'))}
 function dropPos(el,e){const[kind,id]=(el.dataset.dnd||'').split(':'),[sk,sid]=treeDrag.split(':');
@@ -127,8 +127,8 @@ function renderHead(){const v=DB.ui.view,h=$('#head');
     h.innerHTML=`<div class="head-row" style="padding-bottom:12px"><button class="icon-btn menu-btn" data-act="menu" aria-label="Menü">☰</button><div class="ttl">${(()=>{const c=v==='doc'?(DB.books.length?'Notizbuch':''):v==='wb'?'Whiteboard'+(folderChain(DB.ui.wb).length>1?' · '+folderChain(DB.ui.wb).slice(0,-1).map(f=>esc(f.name)).join(' › '):''):v==='today'?esc(new Date().toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' · KW '+isoWeek(today()):'';return c?`<div class="crumb">${c}</div>`:''})()}<h1>${T}</h1></div><span class="spacer"></span>${st}${timerPill()}${sb}${v==='today'?'<button class="btn primary" data-act="create" title="Taste N">+ Notiz</button>':''}</div>`;return}
   const s=sp(),na=s.notes.filter(n=>n.archived).length;
   h.innerHTML=`<div class="head-row"><button class="icon-btn menu-btn" data-act="menu" aria-label="Menü">☰</button><span class="sav lg" style="background:${esc(s.color)}">${esc((s.name.trim()[0]||'?').toUpperCase())}</span><div class="ttl">${spacePath(s).length?`<div class="crumb">${spacePath(s).map(esc).join(' › ')}</div>`:''}<h1>${esc(s.name)}</h1></div><span class="spacer"></span>${st}${timerPill()}${sb}<button class="btn primary" data-act="create" title="Taste N">+ Notiz</button></div>
-  <nav class="tabs">${[['board','Board'],['book','Notizbuch'],['wall','Alle Notizen'],['archive','Archiv'+(na?`<span class="cnt">${na}</span>`:'')],['spacecfg','Einstellungen']].map(([k,n])=>`<button class="tab${v===k?' on':''}" data-act="view" data-v="${k}">${n}</button>`).join('')}</nav>`}
-function renderFbar(){const v=DB.ui.view,el=$('#fbar');if(v!=='board'&&v!=='wall'){el.innerHTML='';return}
+  <nav class="tabs">${[['list','Liste'],['board','Board'],['book','Notizbuch'],['wall','Alle Notizen'],['archive','Archiv'+(na?`<span class="cnt">${na}</span>`:'')],['spacecfg','Einstellungen']].map(([k,n])=>`<button class="tab${v===k?' on':''}" data-act="view" data-v="${k}">${n}</button>`).join('')}</nav>`}
+function renderFbar(){const v=DB.ui.view,el=$('#fbar');if(v!=='board'&&v!=='wall'&&v!=='list'){el.innerHTML='';return}
   const s=sp(),f=ui.filters,tags=tagsOf(s);
   const nAct=['tag','prio','color','due'].filter(k=>f[k]).length+(f.pinned?1:0);
   el.classList.toggle('open',!!ui.fOpen);
@@ -151,7 +151,7 @@ function renderContent(){const c=$('#content'),old=$('#bw'),v=DB.ui.view,key=v+(
   if(v!=='book'&&typeof bookCtl!=='undefined'&&bookCtl)leaveBookPage();
   if(v!=='wb'&&wbCtl){wbCtl.destroy();wbCtl=null}
   if(v!=='doc'&&(docCtl||docMounted))leaveDocPage();
-  ({board:renderBoard,book:renderBook,wall:renderWall,archive:renderArchive,spacecfg:renderSpaceCfg,today:renderToday,time:renderTime,trash:renderTrash,settings:renderSettings,wb:renderWB,doc:renderDoc}[v]||renderBoard)(c);
+  ({list:renderList,board:renderBoard,book:renderBook,wall:renderWall,archive:renderArchive,spacecfg:renderSpaceCfg,today:renderToday,time:renderTime,trash:renderTrash,settings:renderSettings,wb:renderWB,doc:renderDoc}[v]||renderBoard)(c);
   const nw=$('#bw');if(nw){nw.dataset.k=key;if(sc){nw.scrollLeft=sc.l;nw.scrollTop=sc.t;$$('.col-list',nw).forEach((x,k)=>{if(sc.cols[k])x.scrollTop=sc.cols[k]})}}}
 function matches(s,n){const f=ui.filters;
   if(f.q){const q=f.q.trim().toLowerCase();if(q&&![n.title,n.body,n.tags.join(' '),n.checklist.map(c=>c.text).join(' ')].join('\n').toLowerCase().includes(q))return false}

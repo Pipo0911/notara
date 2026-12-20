@@ -56,7 +56,7 @@ async function tauriFlush(){clearTimeout(tv.timer);for(let i=0;i<60&&tv.writing;
 if(TAURI&&TAURI.event)TAURI.event.listen('kn-quit',async()=>{try{await tauriFlush()}catch(e){}try{await tInvoke('exit_app')}catch(e){}});
 function setStatus(t,err){statusMsg=t;statusErr=!!err;const el=$('#status');if(el){el.textContent=t;el.className='status'+(statusErr?' err':'')}}
 /* Beschäftigt = gerade wird etwas bearbeitet; dann keine fremden Änderungen übernehmen */
-const busy=()=>$('#dlg').open||$('#dlg2').open||!!$('.inline-form')||!!drag||Date.now()-(window.__pgTouch||0)<4000||!!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#bkMain,#docMain,.wb-it.editing'));
+const busy=()=>$('#dlg').open||$('#dlg2').open||!!$('.inline-form')||!!drag||Date.now()-(window.__pgTouch||0)<4000||!!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#bkMain,#docMain,.wb-it.editing,#notePane'));
 const jsonFilter=[{name:'Notara',extensions:['json']}];
 async function tauriNewFile(){const p=await TAURI.dialog.save({defaultPath:'kanban-notizen.json',filters:jsonFilter});if(!p)return;
   await tInvoke('set_data_path',{path:p});await tauriInfo();await tauriWrite();render();toast('Notizen werden jetzt hier gespeichert: '+tv.path)}

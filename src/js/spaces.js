@@ -16,7 +16,7 @@ async function createSpace(folder){
     fields:[{name:'name',label:'Name',required:true,maxlength:60,placeholder:'z. B. Kunde Muster AG'},{name:'tpl',label:'Vorlage',type:'select',options:Object.entries(TEMPLATES).map(([k,t])=>[k,`${t.n} – ${t.d}`])},{name:'color',label:'Farbe',type:'select',options:SPCOL.map((c,k)=>[c,SPCOLN[k]]),value:SPCOL[DB.spaces.length%SPCOL.length]},{name:'folder',label:'Kategorie',type:'select',options:folderOptions(),value:folder}],ok:'Erstellen'});
   if(!r)return;const s=makeSpace(r.name.trim(),r.color,r.tpl);s.folder=r.folder;expandTo(s.folder);DB.spaces.push(s);
   let extra='';if(r.tpl==='schule'||r.tpl==='lernen'){const k=addSchoolTemplates();if(k)extra=` · ${k} Schul-Vorlagen hinzugefügt`;schoolGuide(s,r.tpl)}
-  DB.ui.view='board';goSpace(s.id);save();toast(`Space „${s.name}“ erstellt${extra}`)}
+  DB.ui.view='list';goSpace(s.id);save();toast(`Space „${s.name}“ erstellt${extra}`)}
 /* Kurze Anleitung als erste Karte im neuen Schul-Space */
 function schoolGuide(s,tpl){const body=tpl==='schule'
   ?'So nutzt du diesen Space – am besten **einen pro Modul** (z. B. „M426 Agile Entwicklung“):\n\n- **Mitschriften:** Vorlage „Lektion / Mitschrift“ pro Lektion.\n- **Aufträge:** Vorlage „Auftrag“, Abgabetermin setzen – du wirst 1 Tag vorher erinnert.\n- **Zu lernen → Repetieren → Erledigt:** Lernkarten und Zusammenfassungen nach rechts schieben, sobald du sie kannst.\n- **Prüfung:** Vorlage „Prüfung“ mit Lernplan und Checkliste, Erinnerung 1 Tag vorher.\n\nTipp: Mit `[[` verlinkst du Mitschrift, Zusammenfassung und Prüfung miteinander. Diese Karte kannst du löschen.'
@@ -26,7 +26,7 @@ async function deleteSpace(s){
   if(DB.spaces.length<2){toast('Der letzte Space kann nicht gelöscht werden.');return}
   const r=await ask({title:`Space „${s.name}“ löschen?`,text:`Der Space wird gelöscht. Seine <b>${s.notes.length}</b> Notizen (auch archivierte) landen im Papierkorb und lassen sich dort ${TRASH_DAYS} Tage lang wiederherstellen. Tippe zur Bestätigung den Namen ein.`,fields:[{name:'k',label:'Name des Space',required:true}],ok:'Endgültig löschen',danger:true,
     init:f=>{const k=f.elements.k;const c=()=>k.setCustomValidity(k.value.trim()===s.name.trim()?'':'Name stimmt nicht überein');k.addEventListener('input',c);c()}});
-  if(!r)return;const snap=JSON.stringify(DB);[...s.notes].filter(n=>!noteEmpty(n)).forEach(n=>trashNote(s,n));if(DB.settings.daily.space===s.id)DB.settings.daily.space='';DB.spaces=DB.spaces.filter(x=>x!==s);DB.active=DB.spaces[0].id;DB.ui.view='board';save();render();toast(`Space „${s.name}“ gelöscht`,{undo:snap})}
+  if(!r)return;const snap=JSON.stringify(DB);[...s.notes].filter(n=>!noteEmpty(n)).forEach(n=>trashNote(s,n));if(DB.settings.daily.space===s.id)DB.settings.daily.space='';DB.spaces=DB.spaces.filter(x=>x!==s);DB.active=DB.spaces[0].id;DB.ui.view='list';save();render();toast(`Space „${s.name}“ gelöscht`,{undo:snap})}
 function renderSpaceCfg(el){const s=sp(),tab=ui.stab;let body='';
   if(tab==='details')body=`<div class="panel"><h3>Space</h3><form id="sf" class="form">
     <div class="fld"><label for="sfName">Name</label><input id="sfName" name="name" required maxlength="60" value="${esc(s.name)}"></div>
