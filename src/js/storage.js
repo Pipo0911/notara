@@ -185,7 +185,7 @@ function webUpdHTML(){const L=wu.latest,st={checking:'Suche nach Updates …',do
     <small>Die App sucht beim Öffnen und stündlich nach neuen Versionen und lädt sie im Hintergrund. Deine Notizen bleiben beim Aktualisieren erhalten.</small>${notes}</div>`}
 function storeUseText(){const e=storeEst;return e&&e.usage!=null?` · ${fmtMB(e.usage)} belegt${e.quota?' von '+fmtMB(e.quota):''}`:''}
 function webStoreHTML(){return webUpdHTML()+webStoreOnly()}
-const fmtMB=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const fmtMB=b=>b>=1073741824?(b/1073741824).toFixed(1).replace('.0','')+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 let storeEst=null;
 function webStoreOnly(){if(!storeEst&&navigator.storage&&navigator.storage.estimate){storeEst={};navigator.storage.estimate().then(e=>{storeEst=e;const el=$('#storeUse');if(el)el.textContent=storeUseText()}).catch(()=>{})}
   return`<div class="panel"><h3>Speicherort</h3>

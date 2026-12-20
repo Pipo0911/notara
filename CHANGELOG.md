@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2.7.0 · Neues Erscheinungsbild
+- **Ruhiger und klarer:** feinere Konturen statt schwerer Rahmen, einheitliche Höhen für Felder und Buttons, sichtbarer Fokus-Ring bei Tastaturbedienung.
+- **Board:** leichtere Spalten, Karten mit feiner Kontur, Anzahl als kleines Abzeichen. Im Dunkelmodus sind die Kartenfarben klarer.
+- **Filterleiste:** kompakte, runde Auswahlfelder statt grosser Kästen.
+- **Kalender:** ruhiges Raster mit Linien statt grauer Blöcke, Wochenenden dezent hinterlegt.
+- **Seitenleiste:** Abschnittstitel in normaler Schrift, leisere „Erstellen“-Einträge.
+- **Einstellungen** verwenden dieselben Tabs wie die Spaces. Der Speicherstatus erscheint als kleiner grüner Punkt.
+- Feine Scrollleisten am PC. Wer im System „Bewegung reduzieren“ eingestellt hat, sieht keine Animationen.
+
 ## 2.6.0 · Sicherheit, Speicher und Synchronisation
 - **Web-App (iPhone/iPad) speichert jetzt in IndexedDB:** Platz für Hunderte MB statt ca. 5 MB. Grosse Anhänge, PDFs und Bilder werden zuverlässig gespeichert. Bestehende Notizen werden beim ersten Start automatisch übernommen.
 - **Synchronisation führt zusammen statt zu überschreiben:** Legen zwei Geräte gleichzeitig Seiten, Abschnitte oder Kategorien an, bleibt beides erhalten.
