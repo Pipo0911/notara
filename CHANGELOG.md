@@ -1,5 +1,19 @@
 # Änderungen
 
+## 2.6.0 · Sicherheit, Speicher und Synchronisation
+- **Web-App (iPhone/iPad) speichert jetzt in IndexedDB:** Platz für Hunderte MB statt ca. 5 MB. Grosse Anhänge, PDFs und Bilder werden zuverlässig gespeichert. Bestehende Notizen werden beim ersten Start automatisch übernommen.
+- **Synchronisation führt zusammen statt zu überschreiben:** Legen zwei Geräte gleichzeitig Seiten, Abschnitte oder Kategorien an, bleibt beides erhalten.
+  - Bei gleichzeitigen Änderungen an einer Notizbuch-Seite landet die andere Fassung im Seitenverlauf, auf dem Whiteboard bleibt alles Gezeichnete erhalten.
+  - Seiten, die keinem Abschnitt mehr zugeordnet sind, gehen nie verloren und lassen sich unter „Notizbücher“ wiederherstellen.
+  - Der Server vergibt Änderungen jetzt streng nacheinander, damit kein Gerät eine Änderung verpasst.
+- **Sicherheit:** Manipulierte Bilder in Backups können keinen Code mehr ausführen. Neue Sicherheitsrichtlinie (CSP) für Desktop- und Web-App.
+  - Speichern auf dem PC nur noch an den Ort, den du im Speichern-Dialog wählst.
+  - Anhänge öffnen nur noch für Dokumente, Bilder und Medien – Programme und Skripte werden nie gestartet.
+- **App-Sperre:** Falsche PINs zählen jetzt auch ohne Enter als Fehlversuch. Nach 5 Fehlversuchen folgt eine Wartezeit.
+- **Beenden über den Infobereich** speichert zuerst die letzte Änderung. Beim Schliessen des Fensters wird sofort gespeichert.
+- **Schneller:** Anhänge werden beim Speichern und Abgleichen nicht mehr jedes Mal neu verarbeitet. Bei längerer Pause fragt die App seltener beim Server nach.
+- Die Web-App lädt sich beim ersten Start nicht mehr unnötig neu, „Was ist neu“ zeigt immer die aktuelle Version und PDF-Ausdrucke funktionieren auch offline.
+
 ## 2.5.5 · PIN-Eingabe am PC
 - **Desktop-App (Windows):** Die Sperre zeigt bei einer PIN kein Ziffernfeld mehr, sondern ein normales Eingabefeld für die Tastatur.
 - **Web-App (iPhone/iPad):** Das eigene Ziffernfeld bleibt, damit die Gerätetastatur nicht aufgeht.

@@ -13,7 +13,7 @@ const num=(v,d=0,min=-1e5,max=1e5)=>{v=Math.round(+v);return isFinite(v)?Math.ma
 function normPage(p){p=p&&typeof p==='object'?p:{};
   const items=arr(p.items).filter(x=>x&&(x.t==='text'||x.t==='img'||x.t==='file')).map(x=>{const b={id:okId(x.id)?String(x.id):uid(),t:x.t,x:num(x.x,40,0),y:num(x.y,40,0)};
       if(x.t==='text')return{...b,w:num(x.w,320,80,4000),html:String(x.html||'')};
-      if(x.t==='img')return{...b,w:num(x.w,320,30,4000),src:/^data:image\//.test(x.src||'')?String(x.src):''};
+      if(x.t==='img')return{...b,w:num(x.w,320,30,4000),src:okImg(x.src)?x.src:''};
       return{...b,w:num(x.w,260,180,600),fid:okId(x.fid)?String(x.fid):'',name:String(x.name||'Datei').slice(0,200),size:num(x.size,0,0,1e9),mime:String(x.mime||'').slice(0,100)}})
     .filter(x=>(x.t!=='img'||x.src)&&(x.t!=='file'||x.fid));
   const ink=arr(p.ink).filter(s=>s&&typeof s.p==='string'&&s.p.length<200000).map(s=>({id:okId(s.id)?String(s.id):uid(),c:/^#[0-9a-f]{6}$/i.test(s.c)?s.c:'#1d1f24',w:num(s.w,3,1,60),a:Math.max(.1,Math.min(1,+s.a||1)),p:s.p}));
@@ -141,7 +141,7 @@ function mountPage(host,n,onChange,opt={}){
     d.style.left=it.x+'px';d.style.top=it.y+'px';d.style.width=it.w+'px';
     if(it.t==='text')d.innerHTML=`<div class="pg-grip" title="Ziehen zum Verschieben" aria-label="Verschieben">⋯</div><div class="pg-edit" contenteditable="true" spellcheck="true">${cleanHTML(it.html)}</div><div class="pg-rs" title="Breite ändern"></div><button type="button" class="pg-del" title="Kasten löschen" aria-label="Löschen">✕</button>`;
     else if(it.t==='file')d.innerHTML=attHTML(it)+`<button type="button" class="pg-del" title="Anhang entfernen" aria-label="Entfernen">✕</button>`;
-    else d.innerHTML=`<img src="${it.src}" alt="" draggable="false"><div class="pg-rs corner" title="Grösse ändern"></div><button type="button" class="pg-del" title="Bild löschen" aria-label="Löschen">✕</button>`;
+    else d.innerHTML=`<img src="${imgSrc(it.src)}" alt="" draggable="false"><div class="pg-rs corner" title="Grösse ändern"></div><button type="button" class="pg-del" title="Bild löschen" aria-label="Löschen">✕</button>`;
     bindItem(d,it);return d};
   const drawInk=()=>{svg.innerHTML=pg.ink.map(s=>`<path data-id="${s.id}" d="${strokePath(s.p)}" stroke="${s.c}" stroke-width="${s.w}" stroke-opacity="${s.a}" fill="none" stroke-linecap="round" stroke-linejoin="round"${s.a<1?' class="mk"':''}/>`).join('')};
   const drawAll=()=>{$$('.pg-item',cv).forEach(e=>e.remove());pg.items.forEach(it=>cv.appendChild(itemEl(it)));drawInk();
@@ -507,7 +507,7 @@ function pageMiniHTML(pg){if(!pg||!(pg.items.length||pg.ink.length))return'<div 
   pg.ink.forEach(s=>s.p.split(' ').forEach(q=>{const[x,y]=q.split(',').map(Number);grow(x,y,x+1,y+1)}));
   const pad=16;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);const W=Math.max(200,x1-x0+pad),H=Math.max(120,y1-y0+pad);
   const k=Math.min(1,236/W);
-  const items=pg.items.map(it=>`<div class="pg-mi" style="left:${it.x-x0}px;top:${it.y-y0}px;width:${it.w}px">${it.t==='img'?`<img src="${it.src}" alt="">`:it.t==='file'?`<div class="att mini">📎 ${esc(it.name)}</div>`:cleanHTML(it.html).replace(/<input /g,'<input disabled ')}</div>`).join('');
+  const items=pg.items.map(it=>`<div class="pg-mi" style="left:${it.x-x0}px;top:${it.y-y0}px;width:${it.w}px">${it.t==='img'?`<img src="${imgSrc(it.src)}" alt="">`:it.t==='file'?`<div class="att mini">📎 ${esc(it.name)}</div>`:cleanHTML(it.html).replace(/<input /g,'<input disabled ')}</div>`).join('');
   const ink=`<svg width="${W}" height="${H}" viewBox="${x0} ${y0} ${W} ${H}">${pg.ink.map(s=>`<path d="${strokePath(s.p)}" stroke="${s.c}" stroke-width="${s.w}" stroke-opacity="${s.a}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
   return`<div class="pg-mini bg-${pg.bg}" style="height:${Math.min(170,Math.round(H*k))}px"><div class="pg-mini-in" style="width:${W}px;height:${H}px;transform:scale(${k.toFixed(4)})">${items}${ink}</div></div>`}
 const PG_IC={
@@ -553,14 +553,13 @@ function attBytes(it){const f=DB.files&&DB.files[it.fid];if(!f){toast('Diese Dat
   return Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))}
 const hexOf=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function saveAttachment(it){const b=attBytes(it);if(!b)return;
-  if(TAURI&&TAURI.dialog){const p=await TAURI.dialog.save({defaultPath:it.name});if(!p)return;
-    try{await TAURI.core.invoke('write_bin_file',b,{headers:{'x-path':hexOf(p)}});toast('Gespeichert: '+p)}catch(e){toast('Speichern fehlgeschlagen: '+e)}return}
+  if(TAURI){try{const p=await TAURI.core.invoke('save_bin_dialog',b,{headers:{'x-name':hexOf(it.name)}});if(p)toast('Gespeichert: '+p)}catch(e){toast('Speichern fehlgeschlagen: '+e)}return}
   const blob=new Blob([b],{type:it.mime||'application/octet-stream'});
   if(IOS&&navigator.canShare){try{const f=new File([blob],it.name,{type:blob.type});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:it.name});return}}catch(e){if(e&&e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=it.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 async function openAttachment(it){const b=attBytes(it);if(!b)return;
   if(TAURI){if(ATT_EXEC.test(it.name)){toast('Programme werden aus Sicherheitsgründen nicht geöffnet – bitte speichern');saveAttachment(it);return}
-    try{await TAURI.core.invoke('open_file',b,{headers:{'x-name':hexOf(it.name)}})}catch(e){toast('Öffnen fehlgeschlagen: '+e)}return}
+    try{await TAURI.core.invoke('open_file',b,{headers:{'x-name':hexOf(it.name)}})}catch(e){if(/Dateityp/.test(String(e))){toast(String(e));saveAttachment(it)}else toast('Öffnen fehlgeschlagen: '+e)}return}
   if(/^(application\/pdf|image\/|text\/plain)/.test(it.mime)&&!IOS){const u=URL.createObjectURL(new Blob([b],{type:it.mime}));window.open(u,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(u),60000);return}
   saveAttachment(it)}
 /* Links aus Seiten öffnen: #doc:ID → Notizbuch-Seite, sonst im Browser */
@@ -582,7 +581,7 @@ function pageBox(pg){let W=200,H=80;
   for(const it of pg.items){W=Math.max(W,it.x+it.w);H=Math.max(H,it.y+(it.t==='img'?it.w*1.42:it.t==='file'?60:Math.max(30,htmlToText(it.html).split('\n').length*26+20)))}
   for(const s of pg.ink)for(const q of s.p.split(' ')){const[x,y]=q.split(',').map(Number);W=Math.max(W,x+10);H=Math.max(H,y+10)}return{W,H}}
 function printPageHTML(x){const pg=x.page,{W,H}=pageBox(pg),k=Math.min(1,700/W);
-  const items=pg.items.map(it=>`<div class="pp-it" style="left:${it.x}px;top:${it.y}px;width:${it.w}px">${it.t==='img'?`<img src="${it.src}" alt="">`:it.t==='file'?`<div class="pp-att">📎 ${esc(it.name)} <small>(${fmtSize(it.size)})</small></div>`:`<div class="pg-edit">${cleanHTML(it.html)}</div>`}</div>`).join('');
+  const items=pg.items.map(it=>`<div class="pp-it" style="left:${it.x}px;top:${it.y}px;width:${it.w}px">${it.t==='img'?`<img src="${imgSrc(it.src)}" alt="">`:it.t==='file'?`<div class="pp-att">📎 ${esc(it.name)} <small>(${fmtSize(it.size)})</small></div>`:`<div class="pg-edit">${cleanHTML(it.html)}</div>`}</div>`).join('');
   const ink=`<svg class="pp-ink" width="${W}" height="${H}">${pg.ink.map(s=>`<path d="${strokePath(s.p)}" stroke="${s.c}" stroke-width="${s.w}" stroke-opacity="${s.a}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`;
   return`<section class="pp"><h1>${esc(x.title||'Ohne Titel')}</h1>${x.date?`<div class="pmeta">${esc(x.date)}</div>`:''}<div class="pp-wrap" style="height:${Math.ceil(H*k)+10}px"><div class="pp-can" style="width:${W}px;height:${H}px;transform:scale(${k.toFixed(4)})">${items}${ink}</div></div></section>`}
 function printPages(list){doPrint(list.map(printPageHTML).join(''))}

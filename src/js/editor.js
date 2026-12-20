@@ -24,7 +24,7 @@ function shrink(file){return new Promise((res,rej)=>{const fr=new FileReader();f
   if(file.size<350000&&/png|gif|webp/.test(file.type)){res(src);return}
   const im=new Image();im.onerror=rej;im.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};im.src=src};fr.readAsDataURL(file)})}
-function lightbox(src){const d=$('#lightbox');d.innerHTML=`<img src="${src}" alt="Bild">`;d.onclick=()=>d.close();d.showModal()}
+function lightbox(src){const d=$('#lightbox');d.innerHTML=`<img src="${imgSrc(src)}" alt="Bild">`;d.onclick=()=>d.close();d.showModal()}
 let edCur=null,edNav=false,curAC=null;
 function openNote(sid,id,opt={}){
   const s=spaceById(sid),n=s&&byId(s,id);if(!n)return;const dlg=$('#dlg');
@@ -143,7 +143,7 @@ function openNote(sid,id,opt={}){
     n.time.push({id:uid(),day:isDate($('#tmDay',dlg).value)?$('#tmDay',dlg).value:today(),min:m,text:$('#tmText',dlg).value.trim(),start:'',end:''});$('#tmMin',dlg).value='';$('#tmText',dlg).value='';touch();drawTime()};
   $('#tmAdd',dlg).onclick=addTime;$('#tmMin',dlg).onkeydown=$('#tmText',dlg).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addTime()}};
   const drawImg=()=>{$('#imCnt',dlg).textContent=n.images.length?String(n.images.length):'';
-    $('#thumbs',dlg).innerHTML=n.images.map(i=>`<div class="thumb" data-iid="${i.id}"><img src="${i.data}" alt="${esc(i.name)}"><button type="button" title="Bild entfernen" aria-label="Bild entfernen">✕</button></div>`).join('');
+    $('#thumbs',dlg).innerHTML=n.images.map(i=>`<div class="thumb" data-iid="${i.id}"><img src="${imgSrc(i.data)}" alt="${esc(i.name)}"><button type="button" title="Bild entfernen" aria-label="Bild entfernen">✕</button></div>`).join('');
     $$('.thumb',dlg).forEach(t=>{const im=n.images.find(x=>x.id===t.dataset.iid);$('img',t).onclick=()=>lightbox(im.data);$('button',t).onclick=()=>{n.images=n.images.filter(x=>x!==im);touch();drawImg()}})};
   drawImg();
   $('#imPick',dlg).onclick=()=>{const fi=$('#imgIn');fi.onchange=()=>{addImages([...fi.files],n,()=>{touch();drawImg()});fi.value=''};fi.click()};

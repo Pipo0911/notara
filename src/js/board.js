@@ -8,7 +8,7 @@ function cardHTML(s,n,opt={}){linkCtx=s.id;
   const short=n.body.split('\n').length<=6&&n.body.length<280;
   const col=opt.showCol?colOf(s,n):null,tt=timeTotal(n),run=!!n.timerStart;
   return`<div class="card ${isHex(n.color)?'c-hex':'c-'+n.color}${done?' is-done':''}${opt.ro?'':' has-play'}"${isHex(n.color)?` style="--nc:${n.color}"`:''} data-id="${n.id}" data-sid="${s.id}" tabindex="0" role="button" aria-label="${esc(noteLabel(n))}">
-  ${n.kind==='page'?'':n.images.length?`<img class="n-img" src="${n.images[0].data}" alt="">`:''}
+  ${n.kind==='page'?'':n.images.length?`<img class="n-img" src="${imgSrc(n.images[0].data)}" alt="">`:''}
   ${n.pinned||n.fav?`<span class="pin">${n.fav?`<span class="fav-s" title="Favorit">${SVG.starOn}</span>`:''}${n.pinned?`<span title="Angeheftet">${SVG.pin}</span>`:''}</span>`:''}
   ${n.title.trim()||n.kind==='page'?`<div class="n-title">${n.kind==='page'?'<span class="pg-badge" title="Freie Seite">📄</span>':''}${esc(n.title.trim()||'Seite ohne Titel')}</div>`:''}
   ${n.kind==='page'?pageMiniHTML(n.page):n.body.trim()?`<div class="n-body md${short?' short':''}"${n.title.trim()?'':' style="margin-top:0"'}>${md(n.body)}</div>`:''}

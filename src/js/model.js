@@ -68,7 +68,7 @@ function normNote(n,s,k){
     due:isDate(n.due)?n.due:'',dueTime:isDate(n.due)&&isTime(n.dueTime)?n.dueTime:'',repeat:REPEAT[n.repeat]!==undefined?n.repeat:'',remind:/^(off|rel:\d{1,5}|at:\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/.test(n.remind||'')?n.remind:'',remindedFor:String(n.remindedFor||''),
     time:arr(n.time).filter(t=>t&&isDate(t.day)&&+t.min>0).map(t=>({id:okId(t.id)?String(t.id):uid(),day:t.day,min:Math.round(+t.min),text:String(t.text||''),start:t.start||'',end:t.end||''})),
     timerStart:n.timerStart&&!isNaN(Date.parse(n.timerStart))?n.timerStart:'',
-    images:arr(n.images).filter(i=>i&&/^data:image\//.test(i.data||'')).map(i=>({id:okId(i.id)?String(i.id):uid(),data:i.data,name:String(i.name||'Bild')})),
+    images:arr(n.images).filter(i=>i&&okImg(i.data)).map(i=>({id:okId(i.id)?String(i.id):uid(),data:i.data,name:String(i.name||'Bild')})),
     prio:PRIO[n.prio]?n.prio:'',archived:!!n.archived,order:isFinite(+n.order)?+n.order:k,created:n.created||now(),updated:n.updated||n.created||now()}}
 function normSpace(s){
   const cols=arr(s.columns).filter(Boolean),hasFlag=cols.some(c=>'done' in c);
@@ -101,7 +101,7 @@ function normDB(d){
   const fids=new Set(fl.map(f=>f.id));fl.forEach(f=>{if(!fids.has(f.parent)||f.parent===f.id)f.parent=''});
   fl.forEach(f=>{let p=f.parent;const seen=new Set([f.id]);let g=0;while(p&&g++<100){if(seen.has(p)){f.parent='';break}seen.add(p);p=(fl.find(x=>x.id===p)||{}).parent}});
   spaces.forEach(s=>{if(!fids.has(s.folder))s.folder=''});
-  const books=normBooks(d.books),dpages=normDPages(d.dpages,docPageIds(books));
+  const books=normBooks(d.books),dpages=normDPages(d.dpages,null);
   const out={v:5,folders:fl,boards:normBoards(d.boards,fids),books,dpages,spaces,settings:normSettings(d.settings),trash:normTrash(d.trash),history:normHistory(d.history),active:d.active,ui:ui0};
   out.files=normFiles(d.files,[out.spaces,out.trash,out.history,out.dpages]);
   if(!spaces.some(s=>s.id===out.settings.daily.space))out.settings.daily.space='';

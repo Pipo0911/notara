@@ -2,7 +2,7 @@
 /* Notara · Globale Ereignisse und Start */
 'use strict';
 /* ============ Globale Ereignisse ============ */
-const ACTIONS={lock:()=>lockNow(),newBook:()=>createBook(),newSpace:()=>createSpace(''),newFolder:()=>createFolder(''),addMenu:a=>{const[x,y]=menuAt(a);addMenu(x,y,'')},view:a=>setView(a.dataset.v),create:()=>createNote(sp().id),menu:()=>$('.app').classList.toggle('menu-open'),
+const ACTIONS={lock:()=>lockNow(),rescueDoc:()=>rescueDocOrphans(),newBook:()=>createBook(),newSpace:()=>createSpace(''),newFolder:()=>createFolder(''),addMenu:a=>{const[x,y]=menuAt(a);addMenu(x,y,'')},view:a=>setView(a.dataset.v),create:()=>createNote(sp().id),menu:()=>$('.app').classList.toggle('menu-open'),
   clearF:()=>{ui.filters=blankF();renderFbar();renderContent()},addCol:()=>addCol(),palette:()=>openPalette(),help:()=>showHelp(),
   checkUpdate:()=>checkUpdate(true),installUpdate:()=>installUpdate(),
   backupNow:()=>backupAll(),syncNow:()=>syncNow(true),daily:()=>openDaily(today()),openNote:a=>openNote(a.dataset.nsid,a.dataset.nid),

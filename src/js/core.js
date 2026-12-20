@@ -10,6 +10,8 @@ const isoDay=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const today=()=>isoDay(new Date());
 const addDays=(ds,n)=>{const d=new Date(ds+'T12:00:00');d.setDate(d.getDate()+n);return isoDay(d)};
 const dow=ds=>new Date(ds+'T12:00:00').getDay();
+/* Bilder: nur echte data:image-Adressen ohne Zeichen, die aus einem HTML-Attribut ausbrechen könnten */
+const okImg=s=>typeof s==='string'&&/^data:image\/[\w.+-]{1,30}[;,][^"'<>\s`\\]*$/.test(s),imgSrc=s=>okImg(s)?s:'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>Array.isArray(x)?x:[];
 const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');

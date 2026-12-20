@@ -18,7 +18,7 @@ function normBooks(a){const seen=new Set(),ok=id=>{if(!okId(id)||seen.has(id))re
       pages.forEach(p=>{let q=p.parent,g=0;const s2=new Set([p.id]);while(q&&g++<200){if(s2.has(q)){p.parent='';break}s2.add(q);q=(pages.find(x=>x.id===q)||{}).parent}});
       return{id:ok(s.id),name:String(s.name||'Abschnitt').slice(0,80),color:col(s.color,si+bi),grp:okId(s.grp)?String(s.grp):'',pages}}),
     groups:arr(b.groups).filter(g=>g&&okId(g.id)).map(g=>({id:String(g.id),name:String(g.name||'Gruppe').slice(0,80),closed:!!g.closed}))})).map(b=>{const gids=new Set(b.groups.map(g=>g.id));b.sections.forEach(s=>{if(!gids.has(s.grp))s.grp=''});return b})}
-function normDPages(o,pids){const out={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o)){if(!pids.has(k)||!v||typeof v!=='object')continue;
+function normDPages(o,pids){const out={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o)){if((pids&&!pids.has(k))||!v||typeof v!=='object'||!okId(k))continue;
   out[k]={page:normPage(v.page),body:String(v.body||''),updated:isNaN(Date.parse(v.updated))?'':String(v.updated),
     hist:arr(v.hist).filter(h=>h&&h.page&&!isNaN(Date.parse(h.at))).slice(0,DOC_HIST_MAX).map(h=>({at:h.at,title:String(h.title||'').slice(0,200),page:normPage(h.page)}))}}return out}
 const docPageIds=books=>{const s=new Set();books.forEach(b=>b.sections.forEach(x=>x.pages.forEach(p=>s.add(p.id))));return s};
@@ -162,7 +162,16 @@ function bindDocCols(el,b,s,p){const u=docState();
 function booksSideHTML(){const v=DB.ui.view,cur=v==='doc'?docState().b:'';
   return`<div class="side-h"><span>Notizbücher</span><button class="icon-btn sm" data-act="newBook" title="Notizbuch erstellen" aria-label="Notizbuch erstellen">+</button></div>
   <nav class="nav">${DB.books.map(b=>{const n=b.sections.reduce((a,s)=>a+s.pages.length,0);return`<div class="sp-item${b.id===cur?' on':''}" data-book="${b.id}" role="button" tabindex="0"><span class="sav book-ic" style="background:${b.color}">${DOC_IC}</span><span class="sp-n">${esc(b.name)}</span>${n?`<span class="sp-c">${n}</span>`:''}<button class="sp-more" data-bkmenu="${b.id}" aria-label="Aktionen" title="Aktionen">⋯</button></div>`}).join('')}
-  ${DB.books.length?'':`<div class="sp-item add" data-act="newBook" role="button" tabindex="0"><span class="sav dashed">+</span><span class="sp-n">Notizbuch erstellen</span></div>`}</nav>`}
+  ${DB.books.length?'':`<div class="sp-item add" data-act="newBook" role="button" tabindex="0"><span class="sav dashed">+</span><span class="sp-n">Notizbuch erstellen</span></div>`}
+  ${(()=>{const o=docOrphans().length;return o?`<div class="sp-item add" data-act="rescueDoc" role="button" tabindex="0" title="Seiten, die nach einem Abgleich keinem Abschnitt mehr zugeordnet waren"><span class="sav dashed">↺</span><span class="sp-n">${o} Seite${o===1?'':'n'} wiederherstellen</span></div>`:''})()}</nav>`}
+/* Seiten ohne Platz in der Struktur (z. B. nach einem Sync-Konflikt) gehen nie verloren: sie lassen sich hier zurückholen */
+function docOrphans(){const ids=docPageIds(DB.books);return Object.keys(DB.dpages).filter(k=>!ids.has(k))}
+function rescueDocOrphans(){const list=docOrphans();if(!list.length)return;
+  let b=DB.books[0];if(!b){b={id:uid(),name:'Notizbuch',color:DOC_COLORS[0],created:now(),sections:[],groups:[]};DB.books.push(b)}
+  let s=b.sections.find(x=>x.name==='Wiederhergestellt');if(!s){s={id:uid(),name:'Wiederhergestellt',color:DOC_COLORS[3%DOC_COLORS.length],grp:'',pages:[]};b.sections.push(s)}
+  for(const id of list){const dp=DB.dpages[id],first=String(dp.body||'').split('\n').map(x=>x.trim()).find(Boolean)||'';
+    s.pages.push({id,title:(first.replace(/^#+\s*/,'').slice(0,80))||'Wiederhergestellte Seite',parent:'',created:dp.updated||now(),updated:dp.updated||now()})}
+  const u=docState();u.b=b.id;u.s=s.id;save();if(typeof openBook==='function')openBook(b.id);else render();toast(`${list.length} Seite${list.length===1?'':'n'} im Abschnitt „Wiederhergestellt“`)}
 const DOC_IC='<svg width="13" height="13" viewBox="0 0 16 16"><path d="M3.5 2h8.5a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3.5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 2v12M2 5h2.5M2 8h2.5M2 11h2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 
 /* ---------- Export als Markdown ---------- */

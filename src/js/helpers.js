@@ -9,9 +9,7 @@ function toast(msg,opt={}){const t=$('#toast');
   if(opt.undo)$('[data-undo]',t).onclick=()=>{const keep=DB.ui,act=DB.active;DB=normDB(Object.assign(JSON.parse(opt.undo),{ui:keep,active:act}));save();render();t.className='';toast('Rückgängig gemacht')};
   if(opt.open)$('[data-open]',t).onclick=()=>{t.className='';opt.open()}}
 async function download(name,text,type){
-  if(TAURI&&TAURI.dialog){const ext=(name.split('.').pop()||'txt').toLowerCase();
-    const p=await TAURI.dialog.save({defaultPath:name,filters:[{name:ext.toUpperCase()+'-Datei',extensions:[ext]}]});if(!p)return false;
-    try{await tInvoke('write_text_file',{path:p,contents:text});toast('Gespeichert: '+p);return true}catch(e){toast('Speichern fehlgeschlagen: '+e);return false}}
+  if(TAURI){try{const p=await tInvoke('save_text_dialog',{name,contents:text});if(!p)return false;toast('Gespeichert: '+p);return true}catch(e){toast('Speichern fehlgeschlagen: '+e);return false}}
   const b=new Blob([text],{type:type||'application/json'});
   if(IOS&&navigator.canShare){try{const f=new File([b],name,{type:b.type});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return true}

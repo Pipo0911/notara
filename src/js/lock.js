@@ -1,7 +1,7 @@
 /* © 2026 Philipp Seewer · Alle Rechte vorbehalten · siehe LICENSE */
 /* Notara · App-Sperre: PIN oder Passwort beim Öffnen und nach Inaktivität.
    Gilt pro Gerät (wird nicht synchronisiert). Gespeichert wird nur ein PBKDF2-Hash, nie die PIN selbst.
-   Die Sperre schützt vor fremden Blicken; die Notizdatei selbst wird dadurch nicht verschlüsselt. */
+   Die Sperre schützt vor fremden Blicken; die Notizdatei selbst wird dadurch nicht verschlüsselt (siehe Hinweis in den Einstellungen). */
 'use strict';
 const LOCKKEY='kanban-notizen-lock';
 const LOCK_AFTER=[[0,'Nur beim Öffnen der App'],[1,'Nach 1 Minute ohne Eingabe'],[5,'Nach 5 Minuten ohne Eingabe'],[15,'Nach 15 Minuten ohne Eingabe'],[30,'Nach 30 Minuten ohne Eingabe'],[60,'Nach 1 Stunde ohne Eingabe']];
@@ -13,7 +13,7 @@ async function lockHash(secret,salt){const k=await crypto.subtle.importKey('raw'
   return lb64(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:150000},k,256))}
 async function lockVerify(secret){const c=lockCfg();if(!c)return true;return await lockHash(String(secret),lunb64(c.salt))===c.hash}
 async function lockSet(kind,secret,after){const salt=crypto.getRandomValues(new Uint8Array(16));
-  lockSave({kind,salt:lb64(salt),hash:await lockHash(String(secret),salt),after:+after||0,fails:0,until:0})}
+  lockSave({kind,salt:lb64(salt),hash:await lockHash(String(secret),salt),len:String(secret).length,after:+after||0,fails:0,until:0})}
 const lockValid=(kind,v)=>kind==='pin'?/^\d{4,12}$/.test(v):String(v).length>=4;
 
 /* ---------- Sperren und Entsperren ---------- */
@@ -43,14 +43,21 @@ function showLock(){const c=lockCfg();if(!c){unlock();return}let d=$('#lockDlg')
     d.onkeydown=e=>{if(/^[0-9]$/.test(e.key)){e.preventDefault();key(e.key)}else if(e.key==='Backspace'){e.preventDefault();key('del')}else if(e.key==='Enter'){e.preventDefault();f.requestSubmit()}};dots()}
   const wait=()=>{const cc=lockCfg();return cc&&cc.until>Date.now()?Math.ceil((cc.until-Date.now())/1000):0};
   const tick=()=>{const s=wait();if(s){err.textContent=`Zu viele Fehlversuche. Bitte ${s} Sekunden warten.`;inp.disabled=true;$$('.lock-pad button',d).forEach(b=>b.disabled=true);setTimeout(tick,1000)}else if(inp.disabled){inp.disabled=false;$$('.lock-pad button',d).forEach(b=>b.disabled=false);err.textContent='';focusIn()}};
-  /* Automatisch entsperren, sobald die Eingabe stimmt – ohne Enter. Fehlversuche zählen nur beim Absenden. */
-  let at=0,seq=0;inp.oninput=()=>{clearTimeout(at);err.textContent='';const v=inp.value;if(wait()||v.length<4)return;
-    at=setTimeout(async()=>{const my=++seq;const ok=await lockVerify(v);if(ok&&my===seq&&inp.value===v&&locked){const cc=lockCfg();if(cc){cc.fails=0;cc.until=0;lockSave(cc)}unlock()}},pin?60:250)};
-  f.onsubmit=async e=>{e.preventDefault();clearTimeout(at);seq++;if(wait())return;const v=inp.value;if(!v)return;$('#lockGo',d).disabled=true;
-    const ok=await lockVerify(v);$('#lockGo',d).disabled=false;const cc=lockCfg();
-    if(ok){if(cc){cc.fails=0;cc.until=0;lockSave(cc)}unlock();return}
-    if(cc){cc.fails=(cc.fails||0)+1;if(cc.fails>=5)cc.until=Date.now()+Math.min(900,30*2**(cc.fails-5))*1000;lockSave(cc)}
+  /* Automatisch entsperren, sobald die Eingabe stimmt – ohne Enter.
+     Damit sich die PIN nicht durch Tippen ohne Enter durchprobieren lässt, zählt auch ein falscher automatischer Versuch
+     als Fehlversuch, sobald die Eingabe so lang ist wie die gespeicherte (Länge wird beim Einrichten gemerkt). */
+  const ok2=v=>{const cc=lockCfg();if(cc){cc.fails=0;cc.until=0;cc.soft=0;if(!cc.len)cc.len=v.length;lockSave(cc)}unlock()};
+  const failed=(soft)=>{const cc=lockCfg();if(cc){
+      if(soft){cc.soft=(cc.soft||0)+1;if(cc.soft<4){lockSave(cc);return}cc.soft=0}
+      cc.fails=(cc.fails||0)+1;if(cc.fails>=5)cc.until=Date.now()+Math.min(900,30*2**(cc.fails-5))*1000;lockSave(cc)}
+    if(soft)return;
     inp.value='';err.textContent=pin?'Falsche PIN.':'Falsches Passwort.';const b=$('.lock-box',d);b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');if(pad)dots();tick();focusIn()};
+  let at=0,seq=0;inp.oninput=()=>{clearTimeout(at);err.textContent='';const v=inp.value;if(wait()||v.length<4)return;const len=c.len||0;if(len&&v.length!==len)return;
+    at=setTimeout(async()=>{const my=++seq;const ok=await lockVerify(v);if(my!==seq||inp.value!==v||!locked)return;
+      if(ok)ok2(v);else failed(!len)},pin?60:250)};
+  f.onsubmit=async e=>{e.preventDefault();clearTimeout(at);seq++;if(wait())return;const v=inp.value;if(!v)return;$('#lockGo',d).disabled=true;
+    const ok=await lockVerify(v);$('#lockGo',d).disabled=false;
+    if(ok){ok2(v);return}failed(false)};
   $('#lockForgot',d).onclick=()=>lockForgot(d);
   tick();setTimeout(focusIn,50)}
 function lockForgot(d){const syncOn=typeof sy!=='undefined'&&sy.cfg;
@@ -65,6 +72,8 @@ function lockForgot(d){const syncOn=typeof sy!=='undefined'&&sy.cfg;
   $('#lockReset',d).onclick=async()=>{$('#lockReset',d).disabled=true;
     try{if(TAURI){DB=normDB({});await save(true)}}catch(e){}
     try{Object.keys(localStorage).filter(k=>k.startsWith('kanban-notizen')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    tv.loaded=false;clearTimeout(webT);
+    try{if(typeof idb!=='undefined'&&idb.db){idb.db.close();idb.ok=false;await new Promise(r=>{const q=indexedDB.deleteDatabase('notara');q.onsuccess=q.onerror=q.onblocked=()=>r()})}}catch(e){}
     location.reload()}}
 
 /* ---------- Inaktivität ---------- */
@@ -83,7 +92,7 @@ function lockPanelHTML(){const c=lockCfg();
       <div class="fld" style="max-width:360px"><label for="lkAfter">Automatisch sperren</label><select id="lkAfter">${LOCK_AFTER.map(([v,l])=>`<option value="${v}"${v===(c.after||0)?' selected':''}>${l}</option>`).join('')}</select><small>Zusätzlich wird bei jedem Öffnen der App gesperrt.</small></div>
       <div class="row-btns"><button class="btn primary" id="lkNow">Jetzt sperren</button><button class="btn" id="lkChange">${c.kind==='pin'?'PIN':'Passwort'} ändern</button><button class="btn ghost" id="lkOff">Ausschalten</button></div>`
      :`<p class="lock-state">${LOCK_IC}<b>Ausgeschaltet</b></p><div class="row-btns"><button class="btn primary" id="lkOn">Sperre einrichten</button></div>`}
-    <small>Die Sperre schützt vor neugierigen Blicken. Die Notizdatei wird dadurch nicht verschlüsselt.</small></div>`}
+    <small>Die Sperre schützt vor neugierigen Blicken, wenn jemand dein Gerät in die Hand nimmt. Sie verschlüsselt die Notizen nicht: Wer direkt auf die Datei oder den Gerätespeicher zugreifen kann, kann sie lesen. Wirklich geschützt sind sie durch die Anmeldung am Gerät (Windows-Passwort mit BitLocker, Code am iPhone/iPad). Eine längere PIN oder ein Passwort ist sicherer als 4 Ziffern.</small></div>`}
 function bindLockPanel(el){const c=lockCfg(),on=(id,f)=>{const b=$('#'+id,el);if(b)b.onclick=f};
   const kindF=v=>({name:'kind',label:'Art',type:'select',options:[['pin','PIN (4–12 Ziffern)'],['pw','Passwort (mind. 4 Zeichen)']],value:v||'pin'});
   const newF=[{name:'a',label:'Neue PIN / neues Passwort',type:'password',required:true,maxlength:200},{name:'b',label:'Wiederholen',type:'password',required:true,maxlength:200}];

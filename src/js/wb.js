@@ -19,7 +19,7 @@ function normBoard(b){b=b&&typeof b==='object'?b:{};
   const items=arr(b.items).filter(x=>x&&WB_KINDS.includes(x.t)).map(x=>{const o={id:okId(x.id)?String(x.id):uid(),t:x.t,x:W(x.x),y:W(x.y)};
     if(x.t==='sticky'){o.w=num(x.w,200,60,3000);o.h=num(x.h,200,40,3000);o.c=hx(x.c,WB_STICKY[0]);o.html=String(x.html||'')}
     else if(x.t==='text'){o.w=num(x.w,280,40,6000);o.c=hx(x.c,'');o.fs=num(x.fs,24,8,200);o.html=String(x.html||'')}
-    else if(x.t==='img'){o.w=num(x.w,320,20,8000);o.src=/^data:image\//.test(x.src||'')?String(x.src):''}
+    else if(x.t==='img'){o.w=num(x.w,320,20,8000);o.src=okImg(x.src)?x.src:''}
     else if(x.t==='sticker'){o.w=num(x.w,96,16,2000);o.e=String(x.e||'⭐').slice(0,16)}
     else{o.k=WB_SHAPES.some(s=>s[0]===x.k)?x.k:'rect';o.w=num(x.w,160,-1e5,1e5);o.h=num(x.h,100,-1e5,1e5);o.c=hx(x.c,'#1d1f24');o.f=hx(x.f,'');o.sw=num(x.sw,3,1,60)}
     return o}).filter(x=>x.t!=='img'||x.src);
@@ -123,7 +123,7 @@ function mountWB(host,fid){
   const itemEl=it=>{const d=document.createElement('div');d.className='wb-it wb-'+it.t+(st.sel===it.id?' sel':'');d.dataset.id=it.id;
     if(it.t==='sticky'){d.style.background=it.c;d.innerHTML=`<div class="wb-tx">${cleanHTML(it.html)}</div>`}
     else if(it.t==='text')d.innerHTML=`<div class="wb-tx" style="font-size:${it.fs}px${it.c?';color:'+it.c:''}">${cleanHTML(it.html)}</div>`;
-    else if(it.t==='img')d.innerHTML=`<img src="${it.src}" alt="" draggable="false">`;
+    else if(it.t==='img')d.innerHTML=`<img src="${imgSrc(it.src)}" alt="" draggable="false">`;
     else if(it.t==='sticker')d.innerHTML=`<span>${esc(it.e)}</span>`;
     place(d,it);if(st.sel===it.id&&it.t!=='shape')addHandles(d,it);return d};
   const refresh=it=>{const o=elOf(it.id);if(o)o.replaceWith(itemEl(it))};

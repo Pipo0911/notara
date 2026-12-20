@@ -174,20 +174,59 @@ fn save_data(app: AppHandle, json: String, day: Option<String>) -> Result<u64, S
 /// Setzt einen neuen Speicherort (`None` = zurück zum Standard).
 #[tauri::command]
 fn set_data_path(app: AppHandle, path: Option<String>) -> Result<DataInfo, String> {
+    let path = path.filter(|p| !p.trim().is_empty());
+    if let Some(p) = &path {
+        if ext_of(p) != "json" {
+            return Err("Der Speicherort muss eine .json-Datei sein".into());
+        }
+    }
     let mut cfg = read_config(&app);
-    cfg.data_path = path.filter(|p| !p.trim().is_empty());
+    cfg.data_path = path;
     write_config(&app, &cfg)?;
     info(&app)
 }
 
-/// Schreibt einen Export (Backup, CSV, Markdown) an den im Speichern-Dialog gewählten Ort.
-#[tauri::command]
-fn write_text_file(path: String, contents: String) -> Result<(), String> {
-    let p = PathBuf::from(&path);
-    if let Some(dir) = p.parent() {
-        fs::create_dir_all(dir).map_err(err)?;
+/// Endungen, die aus der App heraus geöffnet werden dürfen (alles andere nur speichern).
+const OPEN_OK: &[&str] = &[
+    "pdf", "txt", "md", "csv", "rtf", "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "tif", "tiff",
+    "mp3", "m4a", "wav", "ogg", "webm", "mp4", "mov", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+    "odt", "ods", "odp", "vsdx", "zip", "eml", "msg",
+];
+
+/// Dateiname bereinigen: verbotene Zeichen ersetzen, Punkte und Leerzeichen am Ende entfernen
+/// (Windows schneidet sie sonst ab, aus „x.exe.“ würde „x.exe“).
+fn safe_name(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c })
+        .collect();
+    let s = s.trim_end_matches(|c: char| c == '.' || c == ' ' || c.is_whitespace()).trim_start().to_string();
+    if s.is_empty() { "Datei".into() } else { s.chars().take(150).collect() }
+}
+
+fn ext_of(name: &str) -> String {
+    Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase()
+}
+
+/// Speichern-Dialog (von Rust geöffnet). Geschrieben wird nur an den Ort, den der Benutzer dort wählt –
+/// so kann auch manipulierter Inhalt nie an beliebige Orte (z. B. den Autostart-Ordner) schreiben.
+fn ask_save_path(app: &AppHandle, name: &str, ext: &str) -> Option<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut d = app.dialog().file().set_file_name(safe_name(name));
+    if !ext.is_empty() {
+        let label = format!("{}-Datei", ext.to_uppercase());
+        d = d.add_filter(label, &[ext]);
     }
-    fs::write(&p, contents.as_bytes()).map_err(err)
+    d.blocking_save_file().and_then(|p| p.into_path().ok())
+}
+
+/// Export (Backup, CSV, Markdown): fragt nach dem Ort und schreibt die Datei. Gibt den Pfad zurück (`None` = abgebrochen).
+#[tauri::command]
+async fn save_text_dialog(app: AppHandle, name: String, contents: String) -> Result<Option<String>, String> {
+    let ext = ext_of(&name);
+    let Some(p) = ask_save_path(&app, &name, &ext) else { return Ok(None) };
+    fs::write(&p, contents.as_bytes()).map_err(err)?;
+    Ok(Some(p.to_string_lossy().into_owned()))
 }
 
 /// Text aus einem Header lesen. Header dürfen nur ASCII enthalten, darum kommt der Text hex-kodiert.
@@ -197,82 +236,73 @@ fn hex_header(req: &tauri::ipc::Request<'_>, key: &str) -> Result<String, String
         .get(key)
         .and_then(|v| v.to_str().ok())
         .ok_or_else(|| format!("{key} fehlt"))?;
+    if h.len() % 2 != 0 || h.len() > 4000 {
+        return Err(format!("{key} ungültig"));
+    }
     let bytes = (0..h.len())
         .step_by(2)
-        .map(|i| u8::from_str_radix(h.get(i..i + 2).unwrap_or("zz"), 16))
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16))
         .collect::<Result<Vec<u8>, _>>()
         .map_err(err)?;
     String::from_utf8(bytes).map_err(err)
 }
 
-fn raw_body<'a>(req: &'a tauri::ipc::Request<'_>) -> Result<&'a [u8], String> {
+fn raw_body(req: &tauri::ipc::Request<'_>) -> Result<Vec<u8>, String> {
     match req.body() {
-        tauri::ipc::InvokeBody::Raw(b) => Ok(b.as_slice()),
+        tauri::ipc::InvokeBody::Raw(b) => Ok(b.clone()),
         _ => Err("Keine Daten erhalten".into()),
     }
 }
 
-/// Öffnet eine Datei oder Web-Adresse mit dem Standardprogramm von Windows.
-fn open_with_system(target: &std::ffi::OsStr) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer")
-            .arg(target)
-            .spawn()
-            .map_err(err)?;
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = target;
-    }
-    Ok(())
-}
-
-/// Speichert einen Anhang (Binärdaten) an den im Speichern-Dialog gewählten Ort.
+/// Anhang speichern: fragt nach dem Ort und schreibt die Binärdaten.
 #[tauri::command]
-fn write_bin_file(request: tauri::ipc::Request<'_>) -> Result<(), String> {
-    let p = PathBuf::from(hex_header(&request, "x-path")?);
-    if let Some(dir) = p.parent() {
-        fs::create_dir_all(dir).map_err(err)?;
-    }
-    fs::write(&p, raw_body(&request)?).map_err(err)
+async fn save_bin_dialog(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
+    let name = hex_header(&request, "x-name")?;
+    let body = raw_body(&request)?;
+    let ext = ext_of(&safe_name(&name));
+    let Some(p) = ask_save_path(&app, &name, &ext) else { return Ok(None) };
+    fs::write(&p, body).map_err(err)?;
+    Ok(Some(p.to_string_lossy().into_owned()))
 }
 
 /// Öffnet einen Anhang: in den Temp-Ordner schreiben und mit dem Standardprogramm öffnen.
+/// Nur bekannte Dokument-, Bild- und Medientypen – Programme, Skripte, Verknüpfungen usw. nie.
 #[tauri::command]
-fn open_file(request: tauri::ipc::Request<'_>) -> Result<(), String> {
-    let name = hex_header(&request, "x-name")?;
-    let safe: String = name
-        .chars()
-        .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c })
-        .collect();
-    let lower = safe.to_lowercase();
-    for ext in [".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".reg", ".cpl", ".jar"] {
-        if lower.ends_with(ext) {
-            return Err("Programme werden nicht geöffnet".into());
-        }
+fn open_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let safe = safe_name(&hex_header(&request, "x-name")?);
+    if !OPEN_OK.contains(&ext_of(&safe).as_str()) {
+        return Err("Dieser Dateityp wird aus Sicherheitsgründen nicht geöffnet – bitte speichern".into());
     }
     let dir = std::env::temp_dir().join("Notara");
     fs::create_dir_all(&dir).map_err(err)?;
-    let p = dir.join(if safe.trim().is_empty() { "Datei".to_string() } else { safe });
+    let p = dir.join(&safe);
     fs::write(&p, raw_body(&request)?).map_err(err)?;
-    open_with_system(p.as_os_str())
+    app.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(err)
 }
 
 /// Startet das Windows-Ausschnitt-Werkzeug; das Bild landet in der Zwischenablage.
 #[tauri::command]
-fn screen_clip() -> Result<(), String> {
-    open_with_system(std::ffi::OsStr::new("ms-screenclip:"))
+fn screen_clip(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url("ms-screenclip:", None::<&str>).map_err(err)
 }
 
 /// Öffnet einen Link aus einer Seite im Standardbrowser (nur Web- und Mail-Adressen).
 #[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
-    let l = url.to_lowercase();
-    if !(l.starts_with("https://") || l.starts_with("http://") || l.starts_with("mailto:")) {
+fn open_url(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let l = url.trim().to_lowercase();
+    if url.len() > 4000 || url.chars().any(|c| c.is_control()) || !(l.starts_with("https://") || l.starts_with("http://") || l.starts_with("mailto:")) {
         return Err("Nur Web-Adressen".into());
     }
-    open_with_system(std::ffi::OsStr::new(&url))
+    app.opener().open_url(url.trim(), None::<&str>).map_err(err)
+}
+
+/// Beenden über den Infobereich: Die App speichert zuerst, dann wird beendet.
+#[tauri::command]
+fn exit_app(app: AppHandle) {
+    app.exit(0);
 }
 
 /// Öffnet den Ordner mit der Datendatei im Explorer.
@@ -281,18 +311,8 @@ fn reveal_data(app: AppHandle) -> Result<(), String> {
     let (p, _) = data_path(&app)?;
     let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
     fs::create_dir_all(&dir).map_err(err)?;
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer")
-            .arg(&dir)
-            .spawn()
-            .map_err(err)?;
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = dir;
-    }
-    Ok(())
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(err)
 }
 
 /// Einstellungen der Desktop-Hülle lesen
@@ -332,6 +352,7 @@ pub fn run() {
         // Merkt sich Grösse, Position und Maximiert-Zustand des Fensters
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         // Windows-Mitteilungen für Erinnerungen
@@ -351,7 +372,18 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => show_main(app),
-                    "quit" => app.exit(0),
+                    "quit" => {
+                        // Erst speichern lassen (die App ruft danach exit_app), spätestens nach 4 s trotzdem beenden
+                        use tauri::Emitter;
+                        if app.emit("kn-quit", ()).is_err() {
+                            app.exit(0);
+                        }
+                        let h = app.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_secs(4));
+                            h.exit(0);
+                        });
+                    }
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -391,11 +423,12 @@ pub fn run() {
             save_data,
             set_data_path,
             reveal_data,
-            write_bin_file,
+            save_bin_dialog,
+            save_text_dialog,
             open_file,
             open_url,
             screen_clip,
-            write_text_file,
+            exit_app,
             get_prefs,
             set_prefs
         ])

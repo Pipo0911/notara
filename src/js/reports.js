@@ -33,7 +33,7 @@ function renderTime(el){const p=ui.period,[a,b,label]=periodRange(p),rows=timeRo
 /* ============ Drucken / PDF ============ */
 function printNoteHTML(s,n,showSpace){const col=colOf(s,n);
   const meta=[showSpace?s.name:'',col.name,n.due?'Termin '+fmtDate(n.due)+(n.dueTime?' '+n.dueTime:''):'',n.prio?'Priorität '+PRIO[n.prio].n:'',n.tags.length?n.tags.join(', '):'',n.time.length?'Zeit '+hShort(timeTotal(n)):''].filter(Boolean).join(' · ');
-  return`<div class="pn"><h3>${esc(noteLabel(n))}</h3>${meta?`<div class="pm">${esc(meta)}</div>`:''}${n.body.trim()?`<div class="md">${md(n.body)}</div>`:''}${n.checklist.length?`<ul class="pck">${n.checklist.map(c=>`<li class="${c.done?'done':''}">${esc(c.text)}</li>`).join('')}</ul>`:''}${n.images.map(i=>`<img src="${i.data}" alt="">`).join('')}</div>`}
+  return`<div class="pn"><h3>${esc(noteLabel(n))}</h3>${meta?`<div class="pm">${esc(meta)}</div>`:''}${n.body.trim()?`<div class="md">${md(n.body)}</div>`:''}${n.checklist.length?`<ul class="pck">${n.checklist.map(c=>`<li class="${c.done?'done':''}">${esc(c.text)}</li>`).join('')}</ul>`:''}${n.images.map(i=>`<img src="${imgSrc(i.data)}" alt="">`).join('')}</div>`}
 function doPrint(html){const pa=$('#printArea');pa.innerHTML=html;setTimeout(()=>{window.print();setTimeout(()=>pa.innerHTML='',500)},60)}
 function printNotes(title,list,single){doPrint(`<h1>${esc(title)}</h1><div class="pmeta">Gedruckt am ${fmtTime(now())}</div>${list.map(x=>printNoteHTML(x.s,x.n,!single)).join('')}`)}
 function printSpace(s){let h=`<h1>${esc(s.name)}</h1><div class="pmeta">${s.desc?esc(s.desc)+' · ':''}Stand ${fmtTime(now())}</div>`;

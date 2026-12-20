@@ -45,12 +45,15 @@ async function syncStart(){syLoad();handlePairLink();if(!sy.cfg)return;
 
 /* ---------- Daten ↔ Elemente ---------- */
 const cleanObj=n=>{const o={};for(const k in n)if(k[0]!=='_')o[k]=n[k];return o};
+const fileHashCache=new Map();
 function syncItems(){const m=new Map(),put=(id,kind,v)=>m.set(id,{kind,v,h:hsh(JSON.stringify(v))});
   put('folders','folders',DB.folders);
   for(const[fid,b]of Object.entries(DB.boards))put('wb:'+fid,'wb',b);
   put('books','books',DB.books);
   for(const[pid,x]of Object.entries(DB.dpages))put('dpage:'+pid,'dpage',x);
-  for(const[fid,x]of Object.entries(DB.files))put('file:'+fid,'file',x);
+  /* Anhänge ändern sich nie – ihr Prüfwert wird nur einmal berechnet (spart bei grossen Dateien viel Zeit) */
+  for(const[fid,x]of Object.entries(DB.files)){const c=fileHashCache.get(fid),len=(x.data||'').length;let h;
+    if(c&&c.len===len&&c.x===x)h=c.h;else{h=hsh(JSON.stringify(x));fileHashCache.set(fid,{len,x,h})}m.set('file:'+fid,{kind:'file',v:x,h})}
   const st=Object.assign({},DB.settings);DEVICE_SETTINGS.forEach(k=>delete st[k]);put('settings','settings',st);
   DB.spaces.forEach((s,k)=>{const{notes,...r}=s;put('space:'+s.id,'space',Object.assign({},r,{pos:k}));
     notes.forEach(n=>put('note:'+n.id,'note',Object.assign(cleanObj(n),{sid:s.id})))});
@@ -70,6 +73,32 @@ function syncRebuild(L){const vals=[...L.values()];
   DB=normDB({boards,books:g('books')||[],dpages,files,folders:g('folders')||[],spaces,settings,trash:vals.filter(x=>x.kind==='trash').map(x=>x.v).sort((a,b)=>String(b.deletedAt).localeCompare(String(a.deletedAt))),history,active:DB.active,ui:DB.ui});
   applyTheme()}
 /* Bei einem Konflikt geht die unterlegene Fassung einer Notiz in den Versionsverlauf */
+/* ---------- Zusammenführen bei Konflikten ----------
+   Ändern zwei Geräte gleichzeitig die Notizbuch-Struktur, die Kategorien oder die Einstellungen, wird zusammengeführt statt
+   überschrieben. Grundlage ist die Liste der IDs, die beim letzten Abgleich bekannt waren (sy.cfg.known):
+   fehlt etwas auf einer Seite und war es bekannt, wurde es dort gelöscht; war es nicht bekannt, ist es neu und bleibt. */
+function structIds(books,folders,settings){const s=new Set();
+  arr(books).forEach(b=>{if(!b)return;s.add('b:'+b.id);arr(b.groups).forEach(g=>g&&s.add('g:'+g.id));arr(b.sections).forEach(x=>{if(!x)return;s.add('s:'+x.id);arr(x.pages).forEach(p=>p&&s.add('p:'+p.id))})});
+  arr(folders).forEach(f=>f&&s.add('f:'+f.id));arr(settings&&settings.docTpls).forEach(t=>t&&t.id&&s.add('t:'+t.id));return s}
+function mergeList(loc,rem,known,pfx,inner){const L=new Map(),R=new Set(),out=[];
+  arr(loc).forEach(x=>{if(x&&x.id!=null)L.set(x.id,x)});arr(rem).forEach(x=>{if(x&&x.id!=null)R.add(x.id)});
+  const isKnown=id=>!!known&&known.has(pfx+id);
+  for(const r of arr(rem)){if(!r||r.id==null)continue;const l=L.get(r.id);
+    if(!l){if(!isKnown(r.id))out.push(r);continue}           /* nur entfernt vorhanden: neu → behalten, bekannt → hier gelöscht */
+    out.push(inner?inner(l,r):r)}
+  for(const l of arr(loc))if(l&&l.id!=null&&!R.has(l.id)&&!isKnown(l.id))out.push(l); /* nur hier vorhanden und neu → behalten */
+  return out}
+function mergeBooks(l,r,known){const out=mergeList(l,r,known,'b:',(lb,rb)=>Object.assign({},rb,{
+    groups:mergeList(lb.groups,rb.groups,known,'g:'),
+    sections:mergeList(lb.sections,rb.sections,known,'s:',(ls,rs)=>Object.assign({},rs,{pages:mergeList(ls.pages,rs.pages,known,'p:')}))}));
+  const seen=new Set();out.forEach(b=>arr(b.sections).forEach(x=>{x.pages=arr(x.pages).filter(p=>p&&!seen.has(p.id)&&seen.add(p.id))}));return out}
+function mergeSettings(l,r,known){const o=Object.assign({},l,r);if(l&&r&&(l.docTpls||r.docTpls))o.docTpls=mergeList(l.docTpls,r.docTpls,known,'t:');return o}
+/* Whiteboard: Elemente und Striche, die nur in der unterlegenen Fassung vorkommen, kommen dazu (nichts Gezeichnetes geht verloren) */
+function mergeBoard(win,lose){if(!win||!lose)return win;const o=Object.assign({},win);
+  for(const k of['items','ink']){const ids=new Set(arr(win[k]).map(x=>x&&x.id));o[k]=[...arr(win[k]),...arr(lose[k]).filter(x=>x&&!ids.has(x.id))]}return o}
+/* Notizbuch-Seite: die unterlegene Fassung landet im Seitenverlauf */
+function mergeDPage(win,lose){if(!win||!lose||!lose.page)return win;const o=Object.assign({},win);
+  o.hist=[{at:lose.updated||now(),title:'Fassung vom anderen Gerät',page:lose.page},...arr(win.hist)].slice(0,typeof DOC_HIST_MAX==='number'?DOC_HIST_MAX:10);return o}
 function keepAsVersion(L,noteId,v){if(!v)return;const id='hist:'+noteId,cur=L.get(id),l=cur?[...cur.v]:[];
   l.push({at:v.updated||now(),title:String(v.title||''),body:String(v.body||''),checklist:arr(v.checklist).map(c=>({text:c.text,done:!!c.done}))});
   while(l.length>HISTORY_MAX)l.shift();L.set(id,{kind:'hist',v:l,h:hsh(JSON.stringify(l))})}
@@ -93,7 +122,14 @@ async function syncNow(manual,force){if(!sy.cfg||!sy.key||!tv.loaded)return;if(s
           if(cur&&cur.h===rh){st[r.id]=rh;continue}
           if(!cur||cur.h===base){L.set(r.id,{kind:r.kind,v,h:rh});st[r.id]=rh;applied.add(r.id);any=true;pulled++;continue}
           /* Konflikt: beide Geräte haben geändert */
-          if((r.kind==='note'||r.kind==='wb'||r.kind==='dpage')&&String(cur.v.updated||'')>String(v.updated||'')){if(r.kind==='note')keepAsVersion(L,r.id.slice(5),v);st[r.id]=rh;any=true}
+          if(r.kind==='books'||r.kind==='folders'||r.kind==='settings'){const kn=Array.isArray(sy.cfg.known)?new Set(sy.cfg.known):null;
+            const mv=r.kind==='books'?mergeBooks(cur.v,v,kn):r.kind==='folders'?mergeList(cur.v,v,kn,'f:'):mergeSettings(cur.v,v,kn);
+            L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))});st[r.id]=rh;any=true;pulled++;continue} /* zusammengeführt → wird danach gesendet */
+          const localWins=(r.kind==='note'||r.kind==='wb'||r.kind==='dpage')&&String(cur.v.updated||'')>String(v.updated||'');
+          if(localWins){if(r.kind==='note')keepAsVersion(L,r.id.slice(5),v);
+            else if(r.kind==='wb'||r.kind==='dpage'){const mv=r.kind==='wb'?mergeBoard(cur.v,v):mergeDPage(cur.v,v);L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))})}
+            st[r.id]=rh;any=true}
+          else if(r.kind==='wb'||r.kind==='dpage'){const mv=r.kind==='wb'?mergeBoard(v,cur.v):mergeDPage(v,cur.v);L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))});st[r.id]=rh;any=true;pulled++}
           else{if(r.kind==='note')keepAsVersion(L,r.id.slice(5),cur.v);L.set(r.id,{kind:r.kind,v,h:rh});st[r.id]=rh;applied.add(r.id);any=true;pulled++}}
         if(rows.length<300)break}
       sy.cfg.lastRev=since;
@@ -109,13 +145,17 @@ async function syncNow(manual,force){if(!sy.cfg||!sy.key||!tv.loaded)return;if(s
     for(const o of out){const p=o.del?{id:o.id,kind:'x',deleted:true}:{id:o.id,kind:o.x.kind,data:await enc(o.x.v)};
       const sz=(p.data||'').length+100;if(size+sz>1.5e6)await flush();batch.push({id:o.id,del:!!o.del,h:o.x&&o.x.h,p});size+=sz}
     await flush();
+    sy.cfg.known=[...structIds(DB.books,DB.folders,DB.settings)];
     sy.cfg.lastSync=now();sy.state='ok';sy.err='';sySave();pushSchedule();
     if(pulled&&!manual)toast(pulled===1?'1 Änderung vom anderen Gerät übernommen':`${pulled} Änderungen vom anderen Gerät übernommen`);
     if(manual)toast(pulled?`Synchronisiert · ${pulled} Änderung${pulled===1?'':'en'} übernommen`:'Synchronisiert – alles aktuell')}
   catch(e){console.warn(e);sy.state=e.offline?'offline':'err';sy.err=e.message||String(e);if(manual)toast('Synchronisieren fehlgeschlagen: '+sy.err)}
   finally{sy.busy=false;syncUI();if(sy.again){sy.again=false;setTimeout(syncNow,400)}}}
 /* Kurz nachfragen, ob es Neues gibt (billig: nur die letzte Revisionsnummer) */
+let headTick=0;
+/* Alle 8 s nachfragen, solange jemand die App benutzt; nach 5 Minuten ohne Eingabe nur noch alle 32 s (spart Akku und Anfragen) */
 setInterval(async()=>{if(!sy.cfg||!sy.key||sy.busy||!tv.loaded||document.visibilityState!=='visible')return;
+  headTick++;if(typeof lastAct==='number'&&Date.now()-lastAct>300000&&headTick%4)return;
   try{const h=await rpc('kn_head',{p_token:sy.cfg.token});if(+h>(sy.cfg.lastRev||0))syncNow()}catch(e){}},8000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSchedule()});
 window.addEventListener('online',()=>syncSchedule());
