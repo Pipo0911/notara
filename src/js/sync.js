@@ -48,7 +48,6 @@ const cleanObj=n=>{const o={};for(const k in n)if(k[0]!=='_')o[k]=n[k];return o}
 const fileHashCache=new Map();
 function syncItems(){const m=new Map(),put=(id,kind,v)=>m.set(id,{kind,v,h:hsh(JSON.stringify(v))});
   put('folders','folders',DB.folders);
-  for(const[fid,b]of Object.entries(DB.boards))put('wb:'+fid,'wb',b);
   put('books','books',DB.books);
   for(const[pid,x]of Object.entries(DB.dpages))put('dpage:'+pid,'dpage',x);
   /* Anhänge ändern sich nie – ihr Prüfwert wird nur einmal berechnet (spart bei grossen Dateien viel Zeit) */
@@ -68,9 +67,8 @@ function syncRebuild(L){const vals=[...L.values()];
   const g=id=>L.has(id)?L.get(id).v:null;
   const settings=Object.assign({},g('settings')||DB.settings);DEVICE_SETTINGS.forEach(k=>settings[k]=DB.settings[k]);
   const history={};for(const[id,x]of L)if(x.kind==='hist'&&Array.isArray(x.v))history[id.slice(5)]=x.v;
-  const boards={};for(const[id,x]of L)if(x.kind==='wb')boards[id.slice(3)]=x.v;
   const dpages={},files={};for(const[id,x]of L){if(x.kind==='dpage')dpages[id.slice(6)]=x.v;else if(x.kind==='file')files[id.slice(5)]=x.v}
-  DB=normDB({boards,books:g('books')||[],dpages,files,folders:g('folders')||[],spaces,settings,trash:vals.filter(x=>x.kind==='trash').map(x=>x.v).sort((a,b)=>String(b.deletedAt).localeCompare(String(a.deletedAt))),history,active:DB.active,ui:DB.ui});
+  DB=normDB({books:g('books')||[],dpages,files,folders:g('folders')||[],spaces,settings,trash:vals.filter(x=>x.kind==='trash').map(x=>x.v).sort((a,b)=>String(b.deletedAt).localeCompare(String(a.deletedAt))),history,active:DB.active,ui:DB.ui});
   applyTheme()}
 /* Bei einem Konflikt geht die unterlegene Fassung einer Notiz in den Versionsverlauf */
 /* ---------- Zusammenführen bei Konflikten ----------
@@ -93,9 +91,6 @@ function mergeBooks(l,r,known){const out=mergeList(l,r,known,'b:',(lb,rb)=>Objec
     sections:mergeList(lb.sections,rb.sections,known,'s:',(ls,rs)=>Object.assign({},rs,{pages:mergeList(ls.pages,rs.pages,known,'p:')}))}));
   const seen=new Set();out.forEach(b=>arr(b.sections).forEach(x=>{x.pages=arr(x.pages).filter(p=>p&&!seen.has(p.id)&&seen.add(p.id))}));return out}
 function mergeSettings(l,r,known){const o=Object.assign({},l,r);if(l&&r&&(l.docTpls||r.docTpls))o.docTpls=mergeList(l.docTpls,r.docTpls,known,'t:');return o}
-/* Whiteboard: Elemente und Striche, die nur in der unterlegenen Fassung vorkommen, kommen dazu (nichts Gezeichnetes geht verloren) */
-function mergeBoard(win,lose){if(!win||!lose)return win;const o=Object.assign({},win);
-  for(const k of['items','ink']){const ids=new Set(arr(win[k]).map(x=>x&&x.id));o[k]=[...arr(win[k]),...arr(lose[k]).filter(x=>x&&!ids.has(x.id))]}return o}
 /* Notizbuch-Seite: die unterlegene Fassung landet im Seitenverlauf */
 function mergeDPage(win,lose){if(!win||!lose||!lose.page)return win;const o=Object.assign({},win);
   o.hist=[{at:lose.updated||now(),title:'Fassung vom anderen Gerät',page:lose.page},...arr(win.hist)].slice(0,typeof DOC_HIST_MAX==='number'?DOC_HIST_MAX:10);return o}
@@ -112,10 +107,10 @@ async function syncNow(manual,force){if(!sy.cfg||!sy.key||!tv.loaded)return;if(s
     if(force||!busy()){let since=sy.cfg.lastRev||0;const L=sy.replace?new Map():syncItems(),applied=new Set();let any=sy.replace;
       for(;;){const rows=await rpc('kn_pull',{p_token:sy.cfg.token,p_since:since,p_limit:300});
         for(const r of rows){since=Math.max(since,+r.rev);const cur=L.get(r.id),base=st[r.id];
-          /* Whiteboard nur löschen, wenn auch die Kategorie weg ist (ältere App-Versionen kennen Whiteboards nicht) */
+          /* Whiteboards gibt es nicht mehr: alte Einträge werden nicht übernommen und auf dem Server gelöscht */
+          if(r.id.startsWith('wb:')){if(r.deleted)delete st[r.id];else st[r.id]='alt';continue}
           /* Notizbücher: Löschen nur übernehmen, wenn die Struktur die Seite auch nicht mehr kennt (ältere Versionen kennen sie nicht) */
           if(r.deleted&&cur&&(r.id==='books'||r.id.startsWith('file:')||(r.id.startsWith('dpage:')&&JSON.stringify((L.get('books')||{}).v||[]).includes('"'+r.id.slice(6)+'"')))){delete st[r.id];continue}
-          if(r.deleted&&r.id.startsWith('wb:')&&cur&&arr((L.get('folders')||{}).v).some(f=>f&&f.id===r.id.slice(3))){delete st[r.id];continue}
           if(r.deleted){if(cur&&cur.h===base){L.delete(r.id);any=true;pulled++}if(!cur||cur.h===base)delete st[r.id];continue}
           let v;try{v=await dec(r.data)}catch(e){throw new Error('Entschlüsseln fehlgeschlagen – stimmt das Sync-Passwort?')}
           const rh=hsh(JSON.stringify(v));
@@ -125,11 +120,11 @@ async function syncNow(manual,force){if(!sy.cfg||!sy.key||!tv.loaded)return;if(s
           if(r.kind==='books'||r.kind==='folders'||r.kind==='settings'){const kn=Array.isArray(sy.cfg.known)?new Set(sy.cfg.known):null;
             const mv=r.kind==='books'?mergeBooks(cur.v,v,kn):r.kind==='folders'?mergeList(cur.v,v,kn,'f:'):mergeSettings(cur.v,v,kn);
             L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))});st[r.id]=rh;any=true;pulled++;continue} /* zusammengeführt → wird danach gesendet */
-          const localWins=(r.kind==='note'||r.kind==='wb'||r.kind==='dpage')&&String(cur.v.updated||'')>String(v.updated||'');
+          const localWins=(r.kind==='note'||r.kind==='dpage')&&String(cur.v.updated||'')>String(v.updated||'');
           if(localWins){if(r.kind==='note')keepAsVersion(L,r.id.slice(5),v);
-            else if(r.kind==='wb'||r.kind==='dpage'){const mv=r.kind==='wb'?mergeBoard(cur.v,v):mergeDPage(cur.v,v);L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))})}
+            else if(r.kind==='dpage'){const mv=mergeDPage(cur.v,v);L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))})}
             st[r.id]=rh;any=true}
-          else if(r.kind==='wb'||r.kind==='dpage'){const mv=r.kind==='wb'?mergeBoard(v,cur.v):mergeDPage(v,cur.v);L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))});st[r.id]=rh;any=true;pulled++}
+          else if(r.kind==='dpage'){const mv=mergeDPage(v,cur.v);L.set(r.id,{kind:r.kind,v:mv,h:hsh(JSON.stringify(mv))});st[r.id]=rh;any=true;pulled++}
           else{if(r.kind==='note')keepAsVersion(L,r.id.slice(5),cur.v);L.set(r.id,{kind:r.kind,v,h:rh});st[r.id]=rh;applied.add(r.id);any=true;pulled++}}
         if(rows.length<300)break}
       sy.cfg.lastRev=since;

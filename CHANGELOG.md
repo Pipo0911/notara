@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.10.0 · Whiteboard entfernt
+- Die Whiteboard-Funktion ist entfernt: kein Whiteboard-Eintrag mehr unter den Kategorien, kein Menüpunkt, keine Whiteboard-Ansicht.
+- Alte Whiteboard-Daten werden nicht mehr gespeichert und auch auf dem Sync-Server gelöscht. Die Datei und die Web-App werden dadurch etwas kleiner.
+- Zeichnen mit dem Stift in Notizbuch-Seiten bleibt unverändert.
+
 ## 2.9.0 · Neue Listen-Ansicht
 - **Liste statt Kanban als Standard:** Links stehen die Notizen, sortiert nach Termin (Angeheftet, Überfällig, Heute, Morgen, Nächste 7 Tage, Später, Ohne Termin). Rechts ist die gewählte Notiz direkt offen – kein Dialog mehr, der sich über alles legt.
 - **Abhaken mit einem Klick:** Der Kreis vor jeder Notiz markiert sie als erledigt. Erledigte Notizen sind unten eingeklappt.

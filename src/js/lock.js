@@ -21,7 +21,7 @@ let locked=!!lockCfg(),lastAct=Date.now();
 if(locked)document.documentElement.classList.add('locked');
 const isLocked=()=>locked;
 function lockNow(){if(!lockCfg())return;locked=true;document.documentElement.classList.add('locked');
-  if(typeof closeMenu==='function')closeMenu();$$('.cpick,.wb-pop').forEach(x=>x.remove());
+  if(typeof closeMenu==='function')closeMenu();$$('.cpick').forEach(x=>x.remove());
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();showLock()}
 function unlock(){locked=false;lastAct=Date.now();document.documentElement.classList.remove('locked');const d=$('#lockDlg');if(d){d.dataset.ok='1';d.close();d.remove()}}
 function showLock(){const c=lockCfg();if(!c){unlock();return}let d=$('#lockDlg');
